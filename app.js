@@ -4,6 +4,8 @@
 
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
+  const APP_VERSION = 'v1.2';
+  const APP_BUILD_TIME = '2026/11/28 00:45';
 
   const DAY_PALETTE = [
     '#3E5870', // D1 霧紺藍
@@ -872,46 +874,50 @@
         </header>
 
         <div class="page-pad">
-          <div class="overview-meta">
-            <h1 class="overview-title">${escapeHtml(trip.title)}</h1>
-            ${subPlace ? `<div class="subhead">${escapeHtml(subPlace)}</div>` : ''}
-            <div class="caption">${formatMD(trip.startDate)}–${formatMD(trip.endDate)} · ${totalDays} 天 · ${totalStops} 站</div>
+          <div class="overview-hero">
+            <div class="overview-meta">
+              <h1 class="overview-title">${escapeHtml(trip.title)}</h1>
+              ${subPlace ? `<div class="subhead">${escapeHtml(subPlace)}</div>` : ''}
+              <div class="caption">${formatMD(trip.startDate)}–${formatMD(trip.endDate)} · ${totalDays} 天 · ${totalStops} 站</div>
+            </div>
+
+            <div class="progress-block">
+              <div class="progress-city">${escapeHtml(trip.city || trip.title)}</div>
+              <div class="transit-progress">
+                <div class="transit-progress-track"></div>
+                <div class="transit-progress-fill" style="width:${pct}%;"></div>
+                <div class="transit-progress-dot" style="left:${pct}%;"></div>
+              </div>
+              <div class="caption">D1–${totalDays}</div>
+            </div>
           </div>
 
-          <div class="progress-block">
-            <div class="progress-city">${escapeHtml(trip.city || trip.title)}</div>
-            <div class="transit-progress">
-              <div class="transit-progress-track"></div>
-              <div class="transit-progress-fill" style="width:${pct}%;"></div>
-              <div class="transit-progress-dot" style="left:${pct}%;"></div>
-            </div>
-            <div class="caption">D1–${totalDays}</div>
+          <div class="overview-links-card">
+            <button type="button" class="overview-link" id="go-today">
+              <div class="overview-link-body">
+                <div class="overview-link-title">今天 →</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
+
+            <button type="button" class="overview-link" id="go-sysmap">
+              ${iconHtml('systemMap', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">系統圖</div>
+                <div class="overview-link-sub">${totalDays} 天 · ${totalStops} 站</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
+
+            <button type="button" class="overview-link" id="go-map">
+              ${iconHtml('map', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">地圖</div>
+                <div class="overview-link-sub">${escapeHtml(trip.city || '檢視景點位置')}</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
           </div>
-
-          <button type="button" class="overview-link" id="go-today">
-            <div class="overview-link-body">
-              <div class="overview-link-title">今天 →</div>
-            </div>
-            ${iconHtml('chevronRight', 'chevron')}
-          </button>
-
-          <button type="button" class="overview-link" id="go-sysmap">
-            ${iconHtml('systemMap', 'overview-link-icon')}
-            <div class="overview-link-body">
-              <div class="overview-link-title">系統圖</div>
-              <div class="overview-link-sub">${totalDays} 天 · ${totalStops} 站</div>
-            </div>
-            ${iconHtml('chevronRight', 'chevron')}
-          </button>
-
-          <button type="button" class="overview-link" id="go-map">
-            ${iconHtml('map', 'overview-link-icon')}
-            <div class="overview-link-body">
-              <div class="overview-link-title">地圖</div>
-              <div class="overview-link-sub">${escapeHtml(trip.city || '檢視景點位置')}</div>
-            </div>
-            ${iconHtml('chevronRight', 'chevron')}
-          </button>
         </div>
       </div>
     `;
@@ -1748,8 +1754,36 @@
         </div>
 
         ${ui.backupMessage ? `<div class="caption" style="text-align:center;margin-top:14px;">${escapeHtml(ui.backupMessage)}</div>` : ''}
+
+        <footer class="version-footer">
+          <div class="version-meta">
+            <div>TransitTrip PWA · ${APP_VERSION}</div>
+            <div>版本更新時間：${APP_BUILD_TIME}</div>
+          </div>
+          <button type="button" class="version-check-btn" id="btn-check-update">檢查更新</button>
+        </footer>
       </div>
     `;
+
+    const checkBtn = document.getElementById('btn-check-update');
+    if (checkBtn) {
+      checkBtn.addEventListener('click', async () => {
+        showToast('正在檢查最新版本...');
+        try {
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) await reg.update();
+          }
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          setTimeout(() => location.reload(), 350);
+        } catch (_) {
+          location.reload();
+        }
+      });
+    }
 
     document.getElementById('btn-edit-name').addEventListener('click', () => {
       openModal({
