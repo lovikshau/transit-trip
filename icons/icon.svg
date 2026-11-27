@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#F5F1E8"/>
+  <!-- 邊框微紋理 -->
+  <rect x="36" y="36" width="440" height="440" rx="64" fill="#FAF7F2" stroke="#DDD7CB" stroke-width="6"/>
+  <!-- 主幹垂直地鐵線 -->
+  <line x1="156" y1="120" x2="156" y2="392" stroke="#1E1D1B" stroke-width="14" stroke-linecap="round"/>
+  <!-- D1 霧紺藍橫向分支 -->
+  <line x1="156" y1="156" x2="366" y2="156" stroke="#3E5870" stroke-width="16" stroke-linecap="round"/>
+  <rect x="132" y="132" width="48" height="48" fill="#3E5870"/>
+  <circle cx="268" cy="156" r="14" fill="#FAF7F2" stroke="#3E5870" stroke-width="10"/>
+  <circle cx="366" cy="156" r="18" fill="#FAF7F2" stroke="#3E5870" stroke-width="10"/>
+  <!-- D2 陶土棕橫向分支 -->
+  <line x1="156" y1="256" x2="342" y2="256" stroke="#A45C3E" stroke-width="16" stroke-linecap="round"/>
+  <rect x="132" y="232" width="48" height="48" fill="#A45C3E"/>
+  <circle cx="342" cy="256" r="18" fill="#FAF7F2" stroke="#A45C3E" stroke-width="10"/>
+  <!-- D3 鼠尾草青橫向分支 -->
+  <line x1="156" y1="356" x2="378" y2="356" stroke="#3C736B" stroke-width="16" stroke-linecap="round"/>
+  <rect x="132" y="332" width="48" height="48" fill="#3C736B"/>
+  <circle cx="256" cy="356" r="14" fill="#FAF7F2" stroke="#3C736B" stroke-width="10"/>
+  <circle cx="378" cy="356" r="18" fill="#FAF7F2" stroke="#3C736B" stroke-width="10"/>
+</svg>
