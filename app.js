@@ -278,6 +278,9 @@
   const ui = {
     activeTab: 'home',
     stack: [], // 子頁面導航堆疊
+    navTransition: 'none', // 'push' | 'pop' | 'tab' | 'none'
+    animateTimelineBody: false,
+    animateSystemDay: null,
     searchText: '',
     isSelecting: false,
     selectedTripIds: new Set(),
@@ -285,6 +288,7 @@
     leafletMap: null,
     toastTimer: null,
     backupMessage: '',
+    tabBarMounted: false,
   };
 
   function loadState() {
@@ -360,11 +364,13 @@
   }
 
   function switchTab(tabKey) {
+    if (ui.activeTab === tabKey && ui.stack.length === 0) return;
     destroyMapIfAny();
     ui.activeTab = tabKey;
     ui.stack = [];
     ui.isSelecting = false;
     ui.selectedTripIds.clear();
+    ui.navTransition = 'tab';
     render();
     window.scrollTo(0, 0);
   }
@@ -372,6 +378,7 @@
   function pushView(viewObj) {
     destroyMapIfAny();
     ui.stack.push(viewObj);
+    ui.navTransition = 'push';
     render();
     window.scrollTo(0, 0);
   }
@@ -379,6 +386,7 @@
   function popView() {
     destroyMapIfAny();
     ui.stack.pop();
+    ui.navTransition = 'pop';
     render();
     window.scrollTo(0, 0);
   }
@@ -419,33 +427,59 @@
 
     const root = document.getElementById('view-root');
     const sub = currentView();
+    const transition = ui.navTransition;
+    ui.navTransition = 'none';
 
     if (!sub) {
       if (ui.activeTab === 'home') renderHome(root);
       else if (ui.activeTab === 'trips') renderTrips(root);
       else if (ui.activeTab === 'packing') renderPacking(root);
       else if (ui.activeTab === 'profile') renderProfile(root);
-      return;
+    } else if (sub.view === 'overview') {
+      renderTripOverview(root, sub);
+    } else if (sub.view === 'systemMap') {
+      renderSystemMap(root, sub);
+    } else if (sub.view === 'timeline') {
+      renderDailyTimeline(root, sub);
+    } else if (sub.view === 'map') {
+      renderTripMap(root, sub);
+    } else if (sub.view === 'packingDetail') {
+      renderPackingDetail(root, sub);
     }
 
-    if (sub.view === 'overview') renderTripOverview(root, sub);
-    else if (sub.view === 'systemMap') renderSystemMap(root, sub);
-    else if (sub.view === 'timeline') renderDailyTimeline(root, sub);
-    else if (sub.view === 'map') renderTripMap(root, sub);
-    else if (sub.view === 'packingDetail') renderPackingDetail(root, sub);
+    if (transition !== 'none' && root.firstElementChild) {
+      const animClass =
+        transition === 'push' ? 'anim-push' :
+        transition === 'pop' ? 'anim-pop' : 'anim-tab';
+      root.firstElementChild.classList.add(animClass);
+    }
   }
 
   function renderTabBar() {
     const bar = document.getElementById('tabbar');
-    bar.innerHTML = TABS.map((t) => `
-      <button type="button" class="tab-btn ${ui.activeTab === t.key ? 'active' : ''}" data-tab="${t.key}" aria-label="${t.label}">
-        ${iconHtml(t.icon)}
-        <span class="tab-label">${t.label}</span>
-      </button>
-    `).join('');
+    if (!ui.tabBarMounted) {
+      bar.innerHTML = `
+        <div class="tabbar-pill" id="tabbar-pill" aria-hidden="true"></div>
+        ${TABS.map((t) => `
+          <button type="button" class="tab-btn" data-tab="${t.key}" aria-label="${t.label}">
+            ${iconHtml(t.icon)}
+            <span class="tab-label">${t.label}</span>
+          </button>
+        `).join('')}
+      `;
+      bar.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      ui.tabBarMounted = true;
+    }
 
+    const activeIdx = Math.max(0, TABS.findIndex((t) => t.key === ui.activeTab));
+    const pill = document.getElementById('tabbar-pill');
+    if (pill) {
+      pill.style.transform = `translate3d(${activeIdx * 100}%, 0, 0)`;
+    }
     bar.querySelectorAll('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      btn.classList.toggle('active', btn.dataset.tab === ui.activeTab);
     });
   }
 
@@ -683,45 +717,75 @@
   }
 
   function openAddTripModal() {
+    openTripModal(null);
+  }
+
+  function openTripModal(existingTrip) {
+    const isEdit = Boolean(existingTrip);
     const today = toYMD(new Date());
-    const defaultEnd = addDaysYMD(today, 4);
+    const initStart = isEdit ? existingTrip.startDate : today;
+    const initEnd = isEdit ? existingTrip.endDate : addDaysYMD(today, 4);
+    const oldDays = isEdit ? getSortedDays(existingTrip) : [];
 
     openModal({
-      title: '新增行程',
-      confirmText: '建立',
+      title: isEdit ? '編輯行程' : '新增行程',
+      confirmText: isEdit ? '儲存' : '建立',
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="f-trip-title">行程名稱</label>
-          <input class="form-input" id="f-trip-title" placeholder="例：京都 5 日" required />
+          <input class="form-input" id="f-trip-title" placeholder="例：京都 5 日" value="${escapeHtml(isEdit ? existingTrip.title : '')}" required />
         </div>
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="f-trip-country">國家（個人頁統計）</label>
-            <input class="form-input" id="f-trip-country" placeholder="例：日本" />
+            <input class="form-input" id="f-trip-country" placeholder="例：日本" value="${escapeHtml(isEdit ? existingTrip.country : '')}" />
           </div>
           <div class="form-group">
             <label class="form-label" for="f-trip-city">城市（選填）</label>
-            <input class="form-input" id="f-trip-city" placeholder="例：京都" />
+            <input class="form-input" id="f-trip-city" placeholder="例：京都" value="${escapeHtml(isEdit ? existingTrip.city : '')}" />
           </div>
         </div>
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="f-trip-start">起始日</label>
-            <input class="form-input" type="date" id="f-trip-start" value="${today}" />
+            <input class="form-input" type="date" id="f-trip-start" value="${initStart}" />
           </div>
           <div class="form-group">
             <label class="form-label" for="f-trip-end">結束日</label>
-            <input class="form-input" type="date" id="f-trip-end" value="${defaultEnd}" min="${today}" />
+            <input class="form-input" type="date" id="f-trip-end" value="${initEnd}" min="${initStart}" />
           </div>
         </div>
+        <div class="caption" id="f-trip-days-hint"></div>
+        <div class="form-hint-warn" id="f-trip-trim-warn" hidden></div>
       `,
       onMount(el) {
         const startEl = el.querySelector('#f-trip-start');
         const endEl = el.querySelector('#f-trip-end');
-        startEl.addEventListener('change', () => {
-          endEl.min = startEl.value;
-          if (endEl.value < startEl.value) endEl.value = startEl.value;
-        });
+        const daysHint = el.querySelector('#f-trip-days-hint');
+        const trimWarn = el.querySelector('#f-trip-trim-warn');
+
+        const refreshHint = () => {
+          const s = startEl.value || initStart;
+          endEl.min = s;
+          if (endEl.value < s) endEl.value = s;
+          const e = endEl.value || s;
+          const newCount = Math.max(1, diffDaysYMD(s, e) + 1);
+          daysHint.textContent = `行程天數：共 ${newCount} 天（${formatMD(s)}–${formatMD(e)}）`;
+
+          if (isEdit && newCount < oldDays.length) {
+            const removedStops = oldDays.slice(newCount).reduce((acc, d) => acc + (d.stops ? d.stops.length : 0), 0);
+            if (removedStops > 0) {
+              trimWarn.hidden = false;
+              trimWarn.textContent = `注意：縮短為 ${newCount} 天將會移除 D${newCount + 1}–D${oldDays.length} 內的 ${removedStops} 個景點站點；前 ${newCount} 天的站點會自動保留並更新日期。`;
+              return;
+            }
+          }
+          trimWarn.hidden = true;
+        };
+
+        startEl.addEventListener('change', refreshHint);
+        endEl.addEventListener('change', refreshHint);
+        refreshHint();
       },
       onConfirm(el) {
         const title = el.querySelector('#f-trip-title').value.trim();
@@ -731,9 +795,39 @@
         }
         const country = el.querySelector('#f-trip-country').value.trim();
         const city = el.querySelector('#f-trip-city').value.trim();
-        const startDate = el.querySelector('#f-trip-start').value || today;
+        const startDate = el.querySelector('#f-trip-start').value || initStart;
         const rawEnd = el.querySelector('#f-trip-end').value || startDate;
         const endDate = rawEnd >= startDate ? rawEnd : startDate;
+
+        if (isEdit) {
+          const newCount = Math.max(1, diffDaysYMD(startDate, endDate) + 1);
+          const removedStops = oldDays.slice(newCount).reduce((acc, d) => acc + (d.stops ? d.stops.length : 0), 0);
+          if (removedStops > 0 && !confirm(`縮短天數會移除最後幾天內的 ${removedStops} 個景點站點，確定要儲存嗎？`)) {
+            return false;
+          }
+
+          existingTrip.title = title;
+          existingTrip.country = country;
+          existingTrip.city = city;
+          existingTrip.startDate = startDate;
+          existingTrip.endDate = endDate;
+
+          const nextDays = [];
+          for (let i = 0; i < newCount; i++) {
+            const prev = oldDays[i];
+            nextDays.push({
+              id: prev ? prev.id : uid(),
+              dayIndex: i,
+              date: addDaysYMD(startDate, i),
+              stops: prev && Array.isArray(prev.stops) ? prev.stops : [],
+            });
+          }
+          existingTrip.days = nextDays;
+          saveState();
+          showToast(`已更新「${title}」`);
+          render();
+          return true;
+        }
 
         const trip = {
           id: uid(),
@@ -774,7 +868,7 @@
         <header class="sub-nav">
           <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
           <div class="sub-nav-title"></div>
-          <div class="sub-nav-action"></div>
+          <button type="button" class="sub-nav-action" id="btn-edit-trip">編輯</button>
         </header>
 
         <div class="page-pad">
@@ -823,6 +917,7 @@
     `;
 
     document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-edit-trip').addEventListener('click', () => openTripModal(trip));
     document.getElementById('go-today').addEventListener('click', () => {
       pushView({ view: 'timeline', tripId: trip.id, dayIndex: getTripCurrentDayIndex(trip), isEditing: false });
     });
@@ -934,11 +1029,11 @@
                       </div>
                       <div class="caption" style="margin-top:2px;">${stops.length} 站</div>
                     </button>
-                    <button type="button" class="sysmap-toggle" data-toggle-day="${day.dayIndex}" aria-label="展開或收合">
-                      ${iconHtml(isExp ? 'chevronUp' : 'chevronDown')}
+                    <button type="button" class="sysmap-toggle ${isExp ? 'expanded' : ''}" data-toggle-day="${day.dayIndex}" aria-label="展開或收合">
+                      ${iconHtml('chevronDown')}
                     </button>
                   </div>
-                  <button type="button" style="width:100%;text-align:left;" data-open-day="${day.dayIndex}">
+                  <button type="button" class="${ui.animateSystemDay === day.dayIndex ? 'anim-soft' : ''}" style="width:100%;text-align:left;" data-open-day="${day.dayIndex}">
                     ${isExp ? verticalStationsHtml(stops, color) : horizontalStationsHtml(stops, color)}
                   </button>
                 </div>
@@ -948,6 +1043,7 @@
         </div>
       </div>
     `;
+    ui.animateSystemDay = null;
 
     document.getElementById('nav-back').addEventListener('click', popView);
 
@@ -956,6 +1052,7 @@
         const idx = Number(btn.dataset.toggleDay);
         if (expanded.has(idx)) expanded.delete(idx);
         else expanded.add(idx);
+        ui.animateSystemDay = idx;
         render();
       });
     });
@@ -1007,60 +1104,63 @@
           }).join('')}
         </div>
 
-        <div class="day-header">
-          <div class="day-badge-lg" style="background:${color};">D${currentDay.dayIndex + 1}</div>
-          <div class="day-header-text">
-            <div class="day-header-title">第${currentDay.dayIndex + 1}天</div>
-            <div class="caption">${formatWeekday(currentDay.date)} · ${stops.length} 站</div>
-          </div>
-          ${sub.isEditing ? `
-            <button type="button" class="add-stop-btn" id="btn-add-stop" style="background:${color};">
-              ${iconHtml('plus')}<span>新增景點</span>
-            </button>
-          ` : ''}
-        </div>
-
-        <div class="timeline-list">
-          ${stops.length === 0 ? `
-            <div class="empty-state-center">
-              <div>這一天還沒有安排景點</div>
-              ${!sub.isEditing ? `<button type="button" class="text-btn" id="btn-start-edit" style="color:${color};margin-top:10px;">點此開始編輯</button>` : ''}
+        <div class="${ui.animateTimelineBody ? 'anim-soft' : ''}">
+          <div class="day-header">
+            <div class="day-badge-lg" style="background:${color};">D${currentDay.dayIndex + 1}</div>
+            <div class="day-header-text">
+              <div class="day-header-title">第${currentDay.dayIndex + 1}天</div>
+              <div class="caption">${formatWeekday(currentDay.date)} · ${stops.length} 站</div>
             </div>
-          ` : stops.map((stop, idx) => {
-            const isLast = idx === stops.length - 1;
-            const addrUrl = googleMapsUrl(stop, trip.city);
-            return `
-              <div class="timeline-row">
-                <div class="timeline-time">${escapeHtml(stop.startTime || '09:00')}</div>
-                <div class="timeline-rail">
-                  <div class="timeline-node" style="color:${color};">
-                    ${iconHtml(categoryIconName(stop.category))}
-                  </div>
-                  ${!isLast ? `<div class="timeline-connector" style="background:${color};"></div>` : ''}
-                </div>
-                <div class="timeline-body">
-                  <div class="timeline-head">
-                    <div style="min-width:0;flex:1;">
-                      <div class="timeline-stop-title">${escapeHtml(stop.title)}</div>
-                      <div class="timeline-duration">${formatDuration(stop.durationMinutes)}</div>
-                      ${stop.address ? `<a class="timeline-address" href="${addrUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(stop.address)}</a>` : ''}
-                      ${stop.notes ? `<div class="timeline-notes">${escapeHtml(stop.notes)}</div>` : ''}
-                    </div>
-                    ${sub.isEditing ? `
-                      <div class="stop-edit-actions">
-                        <button type="button" class="icon-btn-edit" data-edit-stop="${stop.id}" aria-label="編輯景點">${iconHtml('pencil')}</button>
-                        <button type="button" class="icon-btn-delete" data-del-stop="${stop.id}" aria-label="刪除景點">${iconHtml('minusCircle')}</button>
-                      </div>
-                    ` : ''}
-                  </div>
-                  ${!isLast ? `<div class="timeline-transit">${escapeHtml(stop.transitEstimate || '前往下一站')}</div>` : '<div style="height:20px;"></div>'}
-                </div>
+            ${sub.isEditing ? `
+              <button type="button" class="add-stop-btn" id="btn-add-stop" style="background:${color};">
+                ${iconHtml('plus')}<span>新增景點</span>
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="timeline-list">
+            ${stops.length === 0 ? `
+              <div class="empty-state-center">
+                <div>這一天還沒有安排景點</div>
+                ${!sub.isEditing ? `<button type="button" class="text-btn" id="btn-start-edit" style="color:${color};margin-top:10px;">點此開始編輯</button>` : ''}
               </div>
-            `;
-          }).join('')}
+            ` : stops.map((stop, idx) => {
+              const isLast = idx === stops.length - 1;
+              const addrUrl = googleMapsUrl(stop, trip.city);
+              return `
+                <div class="timeline-row">
+                  <div class="timeline-time">${escapeHtml(stop.startTime || '09:00')}</div>
+                  <div class="timeline-rail">
+                    <div class="timeline-node" style="color:${color};">
+                      ${iconHtml(categoryIconName(stop.category))}
+                    </div>
+                    ${!isLast ? `<div class="timeline-connector" style="background:${color};"></div>` : ''}
+                  </div>
+                  <div class="timeline-body">
+                    <div class="timeline-head">
+                      <div style="min-width:0;flex:1;">
+                        <div class="timeline-stop-title">${escapeHtml(stop.title)}</div>
+                        <div class="timeline-duration">${formatDuration(stop.durationMinutes)}</div>
+                        ${stop.address ? `<a class="timeline-address" href="${addrUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(stop.address)}</a>` : ''}
+                        ${stop.notes ? `<div class="timeline-notes">${escapeHtml(stop.notes)}</div>` : ''}
+                      </div>
+                      ${sub.isEditing ? `
+                        <div class="stop-edit-actions">
+                          <button type="button" class="icon-btn-edit" data-edit-stop="${stop.id}" aria-label="編輯景點">${iconHtml('pencil')}</button>
+                          <button type="button" class="icon-btn-delete" data-del-stop="${stop.id}" aria-label="刪除景點">${iconHtml('minusCircle')}</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                    ${!isLast ? `<div class="timeline-transit">${escapeHtml(stop.transitEstimate || '前往下一站')}</div>` : '<div style="height:20px;"></div>'}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       </div>
     `;
+    ui.animateTimelineBody = false;
 
     document.getElementById('nav-back').addEventListener('click', popView);
     document.getElementById('btn-toggle-edit').addEventListener('click', () => {
@@ -1070,7 +1170,10 @@
 
     root.querySelectorAll('[data-day-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        sub.dayIndex = Number(btn.dataset.dayTab);
+        const nextIdx = Number(btn.dataset.dayTab);
+        if (nextIdx === sub.dayIndex) return;
+        sub.dayIndex = nextIdx;
+        ui.animateTimelineBody = true;
         render();
       });
     });
@@ -1838,6 +1941,7 @@
   // ─── 共用 Bottom Sheet Modal ───
   function openModal({ title, confirmText, bodyHtml, onMount, onConfirm }) {
     const root = document.getElementById('modal-root');
+    root.classList.remove('closing');
     root.hidden = false;
     root.innerHTML = `
       <div class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
@@ -1850,9 +1954,16 @@
       </div>
     `;
 
+    let isClosing = false;
     const close = () => {
-      root.hidden = true;
-      root.innerHTML = '';
+      if (isClosing) return;
+      isClosing = true;
+      root.classList.add('closing');
+      setTimeout(() => {
+        root.hidden = true;
+        root.classList.remove('closing');
+        root.innerHTML = '';
+      }, 175);
     };
 
     root.onclick = (e) => {
@@ -1865,7 +1976,7 @@
 
     if (onMount) onMount(root);
     const firstInput = root.querySelector('input');
-    if (firstInput) setTimeout(() => firstInput.focus(), 60);
+    if (firstInput) setTimeout(() => firstInput.focus(), 80);
   }
 
   // ─── 註冊離線 Service Worker ───
