@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>TransitTrip 旅遊行程</title>
+
+  <!-- iOS PWA / 加入主畫面設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TransitTrip" />
+  <meta name="theme-color" id="meta-theme-color" content="#F5F1E8" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+
+  <!-- Leaflet 地圖樣式（免 API Key，離線時自動降級為站點清單與地圖導航連結） -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <main id="view-root" class="view-root" aria-live="polite"></main>
+
+    <!-- 膠囊型懸浮底部導航列 -->
+    <nav id="tabbar-wrap" class="tabbar-wrap" aria-label="主導航列">
+      <div class="tabbar" id="tabbar"></div>
+    </nav>
+  </div>
+
+  <!-- 彈窗 / Bottom Sheet 容器 -->
+  <div id="modal-root" class="modal-root" hidden></div>
+
+  <!-- 匯入 JSON 隱藏檔案輸入框 -->
+  <input type="file" id="import-json-input" accept="application/json,.json" hidden />
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
