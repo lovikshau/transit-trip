@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.3';
-  const APP_BUILD_TIME = '2026/11/28 01:30';
+  const APP_VERSION = 'v1.4';
+  const APP_BUILD_TIME = '2026/11/28 01:55';
 
   const DAY_PALETTE = [
     '#3E5870', // D1 霧紺藍
@@ -399,6 +399,72 @@
     return buildWashiFlagSvg(country);
   }
 
+  function parseModelVersionScore(name) {
+    const id = String(name || '').toLowerCase();
+    const m = id.match(/gemini-(\d+)(?:\.(\d+))?/);
+    const major = m ? parseInt(m[1], 10) : 0;
+    const minor = m && m[2] ? parseInt(m[2], 10) : 0;
+    let bonus = 0;
+    if (id.includes('flash')) bonus += 0.4;
+    if (id.includes('lite')) bonus -= 0.1;
+    if (id.includes('exp') || id.includes('preview')) bonus -= 0.05;
+    return major * 100 + minor + bonus;
+  }
+
+  async function discoverGeminiModels(apiKey) {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+      method: 'GET',
+      headers: { 'x-goog-api-key': apiKey },
+    });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const j = await res.json();
+        detail = j?.error?.message || '';
+      } catch (_) {}
+      const err = new Error(detail || `無法取得模型清單 (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    const json = await res.json();
+    const models = Array.isArray(json.models) ? json.models : [];
+    const usable = models.filter((m) =>
+      Array.isArray(m.supportedGenerationMethods) &&
+      m.supportedGenerationMethods.includes('generateContent') &&
+      typeof m.name === 'string' &&
+      m.name.toLowerCase().includes('gemini')
+    );
+
+    const imageModels = usable
+      .filter((m) => m.name.toLowerCase().includes('image'))
+      .sort((a, b) => parseModelVersionScore(b.name) - parseModelVersionScore(a.name))
+      .map((m) => m.name.replace(/^models\//, ''));
+
+    const textModels = usable
+      .filter((m) => {
+        const n = m.name.toLowerCase();
+        return !n.includes('image') && !n.includes('tts') && !n.includes('audio') && !n.includes('embedding') && !n.includes('vision');
+      })
+      .sort((a, b) => parseModelVersionScore(b.name) - parseModelVersionScore(a.name))
+      .map((m) => m.name.replace(/^models\//, ''));
+
+    return { imageModels, textModels };
+  }
+
+  async function callGeminiEndpoint(baseUrl, modelId, apiKey, body, useQueryKey = false) {
+    const cleanId = modelId.replace(/^models\//, '');
+    const url = useQueryKey
+      ? `${baseUrl}/${encodeURIComponent(cleanId)}:generateContent?key=${encodeURIComponent(apiKey)}`
+      : `${baseUrl}/${encodeURIComponent(cleanId)}:generateContent`;
+    const headers = { 'Content-Type': 'application/json' };
+    if (!useQueryKey) headers['x-goog-api-key'] = apiKey;
+    return fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  }
+
   async function generateAiIllustratedFlag(country) {
     const cleanCountry = String(country || '').trim();
     if (!cleanCountry) throw new Error('請先輸入國家名稱');
@@ -406,65 +472,92 @@
     if (!apiKey) throw new Error('請先至「個人」頁設定你的 Gemini API Key');
 
     const key = normalizeCountryKey(cleanCountry);
+    const imgPrompt = `Create a charming square hand-drawn Japanese picture-book gouache & washi-paper illustrated flag icon for the country "${cleanCountry}". Use soft muted Morandi colors that harmonize with warm cream washi paper (#F5F1E8). Clean minimal flat illustration filling the entire square frame, no text, no watermark, no border frame.`;
+    const svgPrompt = `Draw a minimal, charming Japanese washi-paper illustrated flag for the country "${cleanCountry}" as a single clean <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">...</svg>. Use soft muted low-saturation Morandi tones harmonized with #F5F1E8 cream paper, slightly playful hand-crafted geometric feel, filling the full 64x64 square. Output ONLY raw SVG markup with no markdown fences or text.`;
 
-    // 優先呼叫 Gemini 圖像模型生成手繪水彩插畫國旗
+    const AI_STUDIO_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+    const VERTEX_EXPRESS_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+
+    let imageModels = [];
+    let textModels = [];
+    let useVertexFallback = false;
+    let lastError = '';
+
     try {
-      const imgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const imgRes = await fetch(imgUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [{
-              text: `Create a charming square hand-drawn Japanese picture-book gouache & washi-paper illustrated flag icon for the country "${cleanCountry}". Use soft muted Morandi colors that harmonize with warm cream washi paper (#F5F1E8). Clean minimal flat illustration filling the entire square frame, no text, no watermark, no border frame.`
-            }]
-          }],
-          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
-        }),
-      });
-      if (imgRes.ok) {
-        const imgJson = await imgRes.json();
-        const parts = imgJson?.candidates?.[0]?.content?.parts || [];
-        const imgPart = parts.find((p) => p.inlineData && p.inlineData.data);
-        if (imgPart) {
-          const mime = imgPart.inlineData.mimeType || 'image/png';
-          const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 160, 160, 0.84);
-          if (!state.countryFlags) state.countryFlags = {};
-          state.countryFlags[key] = { type: 'image', data: compressed, updatedAt: new Date().toISOString() };
-          saveState();
-          return state.countryFlags[key];
-        }
+      const discovered = await discoverGeminiModels(apiKey);
+      imageModels = discovered.imageModels;
+      textModels = discovered.textModels;
+    } catch (err) {
+      lastError = err.message || '';
+      if (apiKey.startsWith('AQ.')) {
+        useVertexFallback = true;
       }
-    } catch (_) {
-      // 若圖像模型不可用，往下切換至 Gemini 文字模型生成手繪風 SVG
     }
 
-    // 備援方案：請 Gemini 2.5 Flash 繪製專屬和紙莫蘭迪插畫 SVG 國旗
-    const svgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const svgRes = await fetch(svgUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: `Draw a minimal, charming Japanese washi-paper illustrated flag for the country "${cleanCountry}" as a single clean <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">...</svg>. Use soft muted low-saturation Morandi tones harmonized with #F5F1E8 cream paper, slightly playful hand-crafted geometric feel, filling the full 64x64 square. Output ONLY raw SVG markup with no markdown fences or text.`
-          }]
-        }]
-      }),
-    });
-    if (!svgRes.ok) {
-      const errText = await svgRes.text().catch(() => '');
-      throw new Error(`Gemini API 回傳錯誤 (${svgRes.status})${errText ? '' : ''}`);
+    if (!imageModels.length) {
+      imageModels = ['gemini-3.1-flash-image-preview', 'gemini-3-pro-image-preview', 'gemini-2.5-flash-image'];
     }
-    const svgJson = await svgRes.json();
-    const rawText = (svgJson?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
-    const cleanSvg = sanitizeSvgMarkup(rawText);
-    if (!cleanSvg) throw new Error('AI 未回傳有效插畫內容，請稍後再試');
+    if (!textModels.length) {
+      textModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+    }
 
-    if (!state.countryFlags) state.countryFlags = {};
-    state.countryFlags[key] = { type: 'svg', data: cleanSvg, updatedAt: new Date().toISOString() };
-    saveState();
-    return state.countryFlags[key];
+    const baseUrl = useVertexFallback ? VERTEX_EXPRESS_BASE : AI_STUDIO_BASE;
+    const useQueryKey = useVertexFallback;
+
+    // 1. 優先嘗試生圖模型生成水彩插畫國旗
+    for (const modelId of imageModels.slice(0, 3)) {
+      try {
+        const imgRes = await callGeminiEndpoint(baseUrl, modelId, apiKey, {
+          contents: [{ role: 'user', parts: [{ text: imgPrompt }] }],
+          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+        }, useQueryKey);
+        if (imgRes.ok) {
+          const imgJson = await imgRes.json();
+          const parts = imgJson?.candidates?.[0]?.content?.parts || [];
+          const imgPart = parts.find((p) => p.inlineData && p.inlineData.data);
+          if (imgPart) {
+            const mime = imgPart.inlineData.mimeType || 'image/png';
+            const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 160, 160, 0.84);
+            if (!state.countryFlags) state.countryFlags = {};
+            state.countryFlags[key] = { type: 'image', data: compressed, model: modelId, updatedAt: new Date().toISOString() };
+            saveState();
+            return state.countryFlags[key];
+          }
+        } else {
+          const j = await imgRes.json().catch(() => ({}));
+          lastError = j?.error?.message || `HTTP ${imgRes.status}`;
+        }
+      } catch (e) {
+        lastError = e.message || lastError;
+      }
+    }
+
+    // 2. 備援：使用目前金鑰可用的最新 Flash 模型繪製專屬和紙插畫 SVG 國旗
+    for (const modelId of textModels.slice(0, 4)) {
+      try {
+        const svgRes = await callGeminiEndpoint(baseUrl, modelId, apiKey, {
+          contents: [{ role: 'user', parts: [{ text: svgPrompt }] }],
+        }, useQueryKey);
+        if (svgRes.ok) {
+          const svgJson = await svgRes.json();
+          const rawText = (svgJson?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
+          const cleanSvg = sanitizeSvgMarkup(rawText);
+          if (cleanSvg) {
+            if (!state.countryFlags) state.countryFlags = {};
+            state.countryFlags[key] = { type: 'svg', data: cleanSvg, model: modelId, updatedAt: new Date().toISOString() };
+            saveState();
+            return state.countryFlags[key];
+          }
+        } else {
+          const j = await svgRes.json().catch(() => ({}));
+          lastError = j?.error?.message || `HTTP ${svgRes.status}`;
+        }
+      } catch (e) {
+        lastError = e.message || lastError;
+      }
+    }
+
+    throw new Error(`Gemini API 呼叫失敗：${lastError || '請確認 API Key 權限或配額'}`);
   }
 
   function renderAvatarContent(userName, avatarDataUrl) {
@@ -2380,7 +2473,7 @@
       bodyHtml: `
         <div class="form-group">
           <label class="form-label" for="f-gemini-key">Gemini API Key（僅保存在本機）</label>
-          <input class="form-input" type="password" id="f-gemini-key" placeholder="貼上 AIza... 開頭的金鑰" value="${escapeHtml(currentKey)}" autocomplete="off" />
+          <input class="form-input" type="password" id="f-gemini-key" placeholder="貼上 AQ.... 或 AIza... 開頭的金鑰" value="${escapeHtml(currentKey)}" autocomplete="off" />
         </div>
         <div class="caption" style="line-height:1.6;">
           設定你自己的免費 Google AI Studio（Gemini）API Key 後，在「新增／編輯行程」設定國家時，可透過 Gemini 即時生成專屬和紙水彩風格的插畫國旗並快取在本機。此金鑰<strong>不會</strong>上傳到 GitHub，也不會匯出到 JSON 備份檔。<br/>
