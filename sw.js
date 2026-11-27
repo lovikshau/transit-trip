@@ -1,5 +1,5 @@
 // TransitTrip PWA Service Worker — 離線快取核心靜態資源
-const CACHE_NAME = 'transittrip-pwa-v4';
+const CACHE_NAME = 'transittrip-pwa-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
