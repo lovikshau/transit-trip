@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.4';
-  const APP_BUILD_TIME = '2026/11/28 01:55';
+  const APP_VERSION = 'v1.5';
+  const APP_BUILD_TIME = '2026/11/28 02:00';
 
   const DAY_PALETTE = [
     '#3E5870', // D1 霧紺藍
@@ -2407,19 +2407,43 @@
     const checkBtn = document.getElementById('btn-check-update');
     if (checkBtn) {
       checkBtn.addEventListener('click', async () => {
-        showToast('正在檢查最新版本...');
+        checkBtn.disabled = true;
+        checkBtn.textContent = '檢查中...';
+        showToast('正在向伺服器確認最新版本...');
         try {
+          const res = await fetch(`./version.json?_=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('無法取得版本資訊');
+          const remote = await res.json();
+          const hasNew =
+            (remote.version && remote.version !== APP_VERSION) ||
+            (remote.buildTime && remote.buildTime !== APP_BUILD_TIME);
+
+          if (!hasNew) {
+            if ('serviceWorker' in navigator) {
+              const reg = await navigator.serviceWorker.getRegistration();
+              if (reg) reg.update().catch(() => {});
+            }
+            showToast(`目前已是最新版本（${APP_VERSION}）`);
+            checkBtn.disabled = false;
+            checkBtn.textContent = '檢查更新';
+            return;
+          }
+
+          showToast(`發現新版 ${remote.version}，正在更新...`);
           if ('serviceWorker' in navigator) {
-            const reg = await navigator.serviceWorker.getRegistration();
-            if (reg) await reg.update();
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.unregister()));
           }
           if ('caches' in window) {
             const keys = await caches.keys();
             await Promise.all(keys.map((k) => caches.delete(k)));
           }
-          setTimeout(() => location.reload(), 350);
+          const cleanUrl = `${location.origin}${location.pathname}?_u=${Date.now()}`;
+          setTimeout(() => location.replace(cleanUrl), 300);
         } catch (_) {
-          location.reload();
+          showToast('無法連線檢查更新，請確認網路狀態');
+          checkBtn.disabled = false;
+          checkBtn.textContent = '檢查更新';
         }
       });
     }
@@ -2708,10 +2732,15 @@
     if (firstInput) setTimeout(() => firstInput.focus(), 80);
   }
 
-  // ─── 註冊離線 Service Worker ───
+  // 清理強制更新後網址列的 ?_u= 參數，保持網址乾淨
+  if (location.search.includes('_u=') && window.history && history.replaceState) {
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+
+  // ─── 註冊離線 Service Worker（繞過 HTTP 快取檢查 sw.js） ───
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
     });
   }
 

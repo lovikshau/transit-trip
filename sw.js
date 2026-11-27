@@ -1,10 +1,10 @@
-// TransitTrip PWA Service Worker — 離線快取核心靜態資源
-const CACHE_NAME = 'transittrip-pwa-v5';
+// TransitTrip PWA Service Worker — 網路優先 (Network-First) + 離線快取備援
+const CACHE_NAME = 'transittrip-pwa-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=1.5',
+  './app.js?v=1.5',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -14,15 +14,23 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        CORE_ASSETS.map((asset) =>
+          fetch(new Request(asset, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+            .catch(() => null)
+        )
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -31,26 +39,36 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // 同源靜態資源：快取優先 + 背景更新 (Stale-While-Revalidate)
+
+  // version.json 永遠直接向伺服器查詢，絕不快取
+  if (url.origin === self.location.origin && url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
+
+  // 同源靜態資源：網路優先（繞過 10 分鐘 HTTP 快取），離線時自動回退快取
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const networkFetch = fetch(req)
-          .then((res) => {
-            if (res && res.status === 200) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-            }
-            return res;
+      fetch(new Request(req, { cache: 'no-cache' }))
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.match(req, { ignoreSearch: true }).then((cached) => {
+            if (cached) return cached;
+            if (req.mode === 'navigate') return caches.match('./index.html');
+            return undefined;
           })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+        )
     );
     return;
   }
 
-  // 外部地圖資源（Leaflet CDN）：嘗試網路，失敗時用快取
+  // 外部地圖資源（Leaflet CDN）：網路優先，離線回退快取
   if (url.hostname.includes('unpkg.com')) {
     event.respondWith(
       fetch(req)
