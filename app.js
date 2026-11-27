@@ -4,8 +4,9 @@
 
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
-  const APP_VERSION = 'v1.2';
-  const APP_BUILD_TIME = '2026/11/28 00:45';
+  const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
+  const APP_VERSION = 'v1.3';
+  const APP_BUILD_TIME = '2026/11/28 01:30';
 
   const DAY_PALETTE = [
     '#3E5870', // D1 霧紺藍
@@ -72,6 +73,8 @@
     upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg>',
     minusCircle: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm5 11H7v-2h10z"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>',
+    sparkles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg>',
   };
 
   function iconHtml(name, cls = '') {
@@ -100,6 +103,376 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  // ─── 相片裁切壓縮工具（節省 iPhone 本機空間） ───
+  function compressImageDataUrl(src, targetW, targetH, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        const targetRatio = targetW / targetH;
+        const srcRatio = img.width / img.height;
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (srcRatio > targetRatio) {
+          sw = img.height * targetRatio;
+          sx = (img.width - sw) / 2;
+        } else {
+          sh = img.width / targetRatio;
+          sy = (img.height - sh) / 2;
+        }
+        ctx.fillStyle = '#F5F1E8';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => reject(new Error('無法讀取圖片'));
+      img.src = src;
+    });
+  }
+
+  function compressImageFile(file, targetW, targetH, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        compressImageDataUrl(String(reader.result || ''), targetW, targetH, quality).then(resolve, reject);
+      };
+      reader.onerror = () => reject(new Error('檔案讀取失敗'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ─── 和紙莫蘭迪插畫風格國旗引擎 + 可選 Gemini AI 生成 ───
+  const COUNTRY_ALIASES = {
+    '日本': 'JP', 'japan': 'JP', 'jp': 'JP', '日': 'JP',
+    '台灣': 'TW', '臺灣': 'TW', 'taiwan': 'TW', 'tw': 'TW', '台': 'TW',
+    '韓國': 'KR', '南韓': 'KR', 'korea': 'KR', 'south korea': 'KR', 'kr': 'KR',
+    '泰國': 'TH', 'thailand': 'TH', 'th': 'TH',
+    '越南': 'VN', 'vietnam': 'VN', 'vn': 'VN',
+    '新加坡': 'SG', 'singapore': 'SG', 'sg': 'SG',
+    '香港': 'HK', 'hong kong': 'HK', 'hk': 'HK',
+    '澳門': 'MO', 'macau': 'MO', 'macao': 'MO', 'mo': 'MO',
+    '中國': 'CN', '大陸': 'CN', 'china': 'CN', 'cn': 'CN',
+    '美國': 'US', 'usa': 'US', 'united states': 'US', 'us': 'US', 'america': 'US',
+    '加拿大': 'CA', 'canada': 'CA', 'ca': 'CA',
+    '英國': 'GB', 'uk': 'GB', 'united kingdom': 'GB', 'britain': 'GB', 'gb': 'GB',
+    '法國': 'FR', 'france': 'FR', 'fr': 'FR',
+    '義大利': 'IT', '意大利': 'IT', 'italy': 'IT', 'it': 'IT',
+    '德國': 'DE', 'germany': 'DE', 'de': 'DE',
+    '瑞士': 'CH', 'switzerland': 'CH', 'ch': 'CH',
+    '西班牙': 'ES', 'spain': 'ES', 'es': 'ES',
+    '荷蘭': 'NL', 'netherlands': 'NL', 'holland': 'NL', 'nl': 'NL',
+    '奧地利': 'AT', 'austria': 'AT', 'at': 'AT',
+    '捷克': 'CZ', 'czech': 'CZ', 'czechia': 'CZ', 'cz': 'CZ',
+    '芬蘭': 'FI', 'finland': 'FI', 'fi': 'FI',
+    '冰島': 'IS', 'iceland': 'IS', 'is': 'IS',
+    '挪威': 'NO', 'norway': 'NO', 'no': 'NO',
+    '瑞典': 'SE', 'sweden': 'SE', 'se': 'SE',
+    '丹麥': 'DK', 'denmark': 'DK', 'dk': 'DK',
+    '澳洲': 'AU', '澳大利亞': 'AU', 'australia': 'AU', 'au': 'AU',
+    '紐西蘭': 'NZ', '新西蘭': 'NZ', 'new zealand': 'NZ', 'nz': 'NZ',
+    '馬來西亞': 'MY', 'malaysia': 'MY', 'my': 'MY',
+    '印尼': 'ID', '印度尼西亞': 'ID', 'indonesia': 'ID', 'id': 'ID',
+    '菲律賓': 'PH', 'philippines': 'PH', 'ph': 'PH',
+    '土耳其': 'TR', 'turkey': 'TR', 'türkiye': 'TR', 'tr': 'TR',
+    '葡萄牙': 'PT', 'portugal': 'PT', 'pt': 'PT',
+    '希臘': 'GR', 'greece': 'GR', 'gr': 'GR',
+    '印度': 'IN', 'india': 'IN', 'in': 'IN',
+    '墨西哥': 'MX', 'mexico': 'MX', 'mx': 'MX',
+    '巴西': 'BR', 'brazil': 'BR', 'br': 'BR',
+    '埃及': 'EG', 'egypt': 'EG', 'eg': 'EG',
+  };
+
+  function normalizeCountryKey(raw) {
+    return String(raw || '').trim().toLowerCase();
+  }
+
+  function resolveCountryCode(country) {
+    const key = normalizeCountryKey(country);
+    if (!key) return '';
+    if (COUNTRY_ALIASES[key]) return COUNTRY_ALIASES[key];
+    for (const [alias, code] of Object.entries(COUNTRY_ALIASES)) {
+      if (alias.length >= 2 && key.includes(alias)) return code;
+    }
+    return '';
+  }
+
+  function buildWashiFlagSvg(country) {
+    const code = resolveCountryCode(country);
+    const W = '#FAF5EA'; // 和紙奶白
+    const R = '#BE5449'; // 莫蘭迪茜紅
+    const B = '#3E5870'; // 霧紺藍
+    const S = '#547B96'; // 淺海藍
+    const G = '#4E7458'; // 苔蘚和綠
+    const T = '#3C736B'; // 鼠尾草青
+    const Y = '#D6AF56'; // 暖金芥末
+    const O = '#C97B4B'; // 陶土橘
+    const K = '#2C2A27'; // 炭墨
+
+    let art = '';
+    switch (code) {
+      case 'JP':
+        art = `<rect width="64" height="64" fill="${W}"/><circle cx="32" cy="32" r="14.5" fill="${R}"/>`;
+        break;
+      case 'TW':
+        art = `<rect width="64" height="64" fill="${R}"/><rect width="32" height="32" fill="${B}"/><circle cx="16" cy="16" r="5.5" fill="${W}"/><g stroke="${W}" stroke-width="1.6" stroke-linecap="round"><line x1="16" y1="6.5" x2="16" y2="9"/><line x1="16" y1="23" x2="16" y2="25.5"/><line x1="6.5" y1="16" x2="9" y2="16"/><line x1="23" y1="16" x2="25.5" y2="16"/><line x1="9.3" y1="9.3" x2="11.1" y2="11.1"/><line x1="20.9" y1="20.9" x2="22.7" y2="22.7"/><line x1="22.7" y1="9.3" x2="20.9" y2="11.1"/><line x1="11.1" y1="20.9" x2="9.3" y2="22.7"/></g>`;
+        break;
+      case 'KR':
+        art = `<rect width="64" height="64" fill="${W}"/><circle cx="32" cy="32" r="12.5" fill="${B}"/><path d="M19.5 32a12.5 12.5 0 0 1 25 0a6.25 6.25 0 0 1-12.5 0a6.25 6.25 0 0 0-12.5 0z" fill="${R}"/><g stroke="${K}" stroke-width="2.2" stroke-linecap="round"><line x1="11" y1="18" x2="18" y2="11"/><line x1="14" y1="21" x2="21" y2="14"/><line x1="46" y1="11" x2="53" y2="18"/><line x1="43" y1="14" x2="50" y2="21"/><line x1="11" y1="46" x2="18" y2="53"/><line x1="14" y1="43" x2="21" y2="50"/><line x1="46" y1="53" x2="53" y2="46"/><line x1="43" y1="50" x2="50" y2="43"/></g>`;
+        break;
+      case 'TH':
+        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="11" fill="${R}"/><rect y="53" width="64" height="11" fill="${R}"/><rect y="21" width="64" height="22" fill="${B}"/>`;
+        break;
+      case 'VN':
+        art = `<rect width="64" height="64" fill="${R}"/><polygon points="32,16 36,28 48,28 38.5,35 42,47 32,39.5 22,47 25.5,35 16,28 28,28" fill="${Y}"/>`;
+        break;
+      case 'SG':
+        art = `<rect width="64" height="32" fill="${R}"/><rect y="32" width="64" height="32" fill="${W}"/><circle cx="19" cy="16" r="8" fill="${W}"/><circle cx="22.5" cy="16" r="7" fill="${R}"/><circle cx="27" cy="12" r="1.5" fill="${W}"/><circle cx="31" cy="15" r="1.5" fill="${W}"/><circle cx="29.5" cy="20" r="1.5" fill="${W}"/><circle cx="24.5" cy="20" r="1.5" fill="${W}"/><circle cx="23" cy="15" r="1.5" fill="${W}"/>`;
+        break;
+      case 'HK':
+        art = `<rect width="64" height="64" fill="${R}"/><g fill="${W}" transform="translate(32,32)"><ellipse cy="-10" rx="4.2" ry="8"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(72)"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(144)"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(216)"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(288)"/><circle r="3" fill="${R}"/></g>`;
+        break;
+      case 'MO':
+        art = `<rect width="64" height="64" fill="${T}"/><path d="M18 42c6 4 22 4 28 0c-3-8-10-12-14-18c-4 6-11 10-14 18z" fill="${W}"/><circle cx="32" cy="15" r="2.8" fill="${Y}"/><circle cx="22" cy="20" r="1.8" fill="${Y}"/><circle cx="42" cy="20" r="1.8" fill="${Y}"/>`;
+        break;
+      case 'CN':
+        art = `<rect width="64" height="64" fill="${R}"/><polygon points="18,13 20.3,20 27.5,20 21.7,24.2 23.9,31 18,26.8 12.1,31 14.3,24.2 8.5,20 15.7,20" fill="${Y}"/><circle cx="32" cy="12" r="2" fill="${Y}"/><circle cx="36" cy="18" r="2" fill="${Y}"/><circle cx="35" cy="25" r="2" fill="${Y}"/><circle cx="30" cy="30" r="2" fill="${Y}"/>`;
+        break;
+      case 'US':
+        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="9" fill="${R}"/><rect y="18" width="64" height="9" fill="${R}"/><rect y="36" width="64" height="9" fill="${R}"/><rect y="54" width="64" height="10" fill="${R}"/><rect width="32" height="32" fill="${B}"/><g fill="${W}"><circle cx="8" cy="8" r="1.8"/><circle cx="16" cy="8" r="1.8"/><circle cx="24" cy="8" r="1.8"/><circle cx="12" cy="16" r="1.8"/><circle cx="20" cy="16" r="1.8"/><circle cx="8" cy="24" r="1.8"/><circle cx="16" cy="24" r="1.8"/><circle cx="24" cy="24" r="1.8"/></g>`;
+        break;
+      case 'CA':
+        art = `<rect width="64" height="64" fill="${W}"/><rect width="16" height="64" fill="${R}"/><rect x="48" width="16" height="64" fill="${R}"/><path d="M32 16l3.5 9l7-2.5l-2.5 7.5l5.5 3l-9.5 4l1 5h-6l1-5l-9.5-4l5.5-3l-2.5-7.5l7 2.5z" fill="${R}"/>`;
+        break;
+      case 'GB':
+        art = `<rect width="64" height="64" fill="${B}"/><path d="M0 0L64 64M64 0L0 64" stroke="${W}" stroke-width="11"/><path d="M0 0L64 64M64 0L0 64" stroke="${R}" stroke-width="5"/><path d="M32 0V64M0 32H64" stroke="${W}" stroke-width="14"/><path d="M32 0V64M0 32H64" stroke="${R}" stroke-width="8"/>`;
+        break;
+      case 'FR':
+        art = `<rect width="21.5" height="64" fill="${B}"/><rect x="21.5" width="21" height="64" fill="${W}"/><rect x="42.5" width="21.5" height="64" fill="${R}"/>`;
+        break;
+      case 'IT':
+        art = `<rect width="21.5" height="64" fill="${G}"/><rect x="21.5" width="21" height="64" fill="${W}"/><rect x="42.5" width="21.5" height="64" fill="${R}"/>`;
+        break;
+      case 'DE':
+        art = `<rect width="64" height="21.5" fill="${K}"/><rect y="21.5" width="64" height="21" fill="${R}"/><rect y="42.5" width="64" height="21.5" fill="${Y}"/>`;
+        break;
+      case 'CH':
+        art = `<rect width="64" height="64" fill="${R}"/><rect x="26" y="14" width="12" height="36" rx="2" fill="${W}"/><rect x="14" y="26" width="36" height="12" rx="2" fill="${W}"/>`;
+        break;
+      case 'ES':
+        art = `<rect width="64" height="16" fill="${R}"/><rect y="16" width="64" height="32" fill="${Y}"/><rect y="48" width="64" height="16" fill="${R}"/><rect x="17" y="24" width="10" height="14" rx="4" fill="${R}" opacity="0.85"/>`;
+        break;
+      case 'NL':
+        art = `<rect width="64" height="21.5" fill="${R}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${B}"/>`;
+        break;
+      case 'AT':
+        art = `<rect width="64" height="21.5" fill="${R}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${R}"/>`;
+        break;
+      case 'CZ':
+        art = `<rect width="64" height="32" fill="${W}"/><rect y="32" width="64" height="32" fill="${R}"/><polygon points="0,0 32,32 0,64" fill="${B}"/>`;
+        break;
+      case 'FI':
+        art = `<rect width="64" height="64" fill="${W}"/><rect x="18" width="12" height="64" fill="${B}"/><rect y="26" width="64" height="12" fill="${B}"/>`;
+        break;
+      case 'IS':
+        art = `<rect width="64" height="64" fill="${B}"/><rect x="16" width="16" height="64" fill="${W}"/><rect y="24" width="64" height="16" fill="${W}"/><rect x="20" width="8" height="64" fill="${R}"/><rect y="28" width="64" height="8" fill="${R}"/>`;
+        break;
+      case 'NO':
+        art = `<rect width="64" height="64" fill="${R}"/><rect x="16" width="16" height="64" fill="${W}"/><rect y="24" width="64" height="16" fill="${W}"/><rect x="20" width="8" height="64" fill="${B}"/><rect y="28" width="64" height="8" fill="${B}"/>`;
+        break;
+      case 'SE':
+        art = `<rect width="64" height="64" fill="${S}"/><rect x="18" width="11" height="64" fill="${Y}"/><rect y="26.5" width="64" height="11" fill="${Y}"/>`;
+        break;
+      case 'DK':
+        art = `<rect width="64" height="64" fill="${R}"/><rect x="18" width="10" height="64" fill="${W}"/><rect y="27" width="64" height="10" fill="${W}"/>`;
+        break;
+      case 'AU':
+        art = `<rect width="64" height="64" fill="${B}"/><path d="M0 0L28 28M28 0L0 28" stroke="${W}" stroke-width="5"/><path d="M14 0V28M0 14H28" stroke="${W}" stroke-width="7"/><path d="M14 0V28M0 14H28" stroke="${R}" stroke-width="3.5"/><circle cx="15" cy="46" r="4.5" fill="${W}"/><circle cx="48" cy="20" r="2.8" fill="${W}"/><circle cx="42" cy="34" r="2.6" fill="${W}"/><circle cx="53" cy="36" r="2.4" fill="${W}"/><circle cx="46" cy="49" r="3" fill="${W}"/>`;
+        break;
+      case 'NZ':
+        art = `<rect width="64" height="64" fill="${B}"/><path d="M0 0L28 28M28 0L0 28" stroke="${W}" stroke-width="5"/><path d="M14 0V28M0 14H28" stroke="${W}" stroke-width="7"/><path d="M14 0V28M0 14H28" stroke="${R}" stroke-width="3.5"/><circle cx="48" cy="18" r="3" fill="${R}" stroke="${W}" stroke-width="1.3"/><circle cx="41" cy="32" r="2.8" fill="${R}" stroke="${W}" stroke-width="1.3"/><circle cx="54" cy="31" r="2.6" fill="${R}" stroke="${W}" stroke-width="1.3"/><circle cx="47" cy="48" r="3.2" fill="${R}" stroke="${W}" stroke-width="1.3"/>`;
+        break;
+      case 'MY':
+        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="9" fill="${R}"/><rect y="18" width="64" height="9" fill="${R}"/><rect y="36" width="64" height="9" fill="${R}"/><rect y="54" width="64" height="10" fill="${R}"/><rect width="34" height="32" fill="${B}"/><circle cx="15" cy="16" r="7.5" fill="${Y}"/><circle cx="18" cy="16" r="6.2" fill="${B}"/><circle cx="24" cy="16" r="3.2" fill="${Y}"/>`;
+        break;
+      case 'ID':
+        art = `<rect width="64" height="32" fill="${R}"/><rect y="32" width="64" height="32" fill="${W}"/>`;
+        break;
+      case 'PH':
+        art = `<rect width="64" height="32" fill="${B}"/><rect y="32" width="64" height="32" fill="${R}"/><polygon points="0,0 32,32 0,64" fill="${W}"/><circle cx="12" cy="32" r="5.5" fill="${Y}"/>`;
+        break;
+      case 'TR':
+        art = `<rect width="64" height="64" fill="${R}"/><circle cx="28" cy="32" r="12" fill="${W}"/><circle cx="32" cy="32" r="9.6" fill="${R}"/><polygon points="44,26 45.7,30.5 50.5,30.5 46.6,33.3 48,38 44,35.2 40,38 41.4,33.3 37.5,30.5 42.3,30.5" fill="${W}"/>`;
+        break;
+      case 'PT':
+        art = `<rect width="26" height="64" fill="${G}"/><rect x="26" width="38" height="64" fill="${R}"/><circle cx="26" cy="32" r="9.5" fill="${Y}"/><circle cx="26" cy="32" r="5.5" fill="${R}" stroke="${W}" stroke-width="1.6"/>`;
+        break;
+      case 'GR':
+        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="9" fill="${S}"/><rect y="18" width="64" height="9" fill="${S}"/><rect y="36" width="64" height="9" fill="${S}"/><rect y="54" width="64" height="10" fill="${S}"/><rect width="28" height="28" fill="${S}"/><rect x="11" width="6" height="28" fill="${W}"/><rect y="11" width="28" height="6" fill="${W}"/>`;
+        break;
+      case 'IN':
+        art = `<rect width="64" height="21.5" fill="${O}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${G}"/><circle cx="32" cy="32" r="6.5" fill="none" stroke="${B}" stroke-width="2"/><circle cx="32" cy="32" r="2" fill="${B}"/>`;
+        break;
+      case 'MX':
+        art = `<rect width="21.5" height="64" fill="${G}"/><rect x="21.5" width="21" height="64" fill="${W}"/><rect x="42.5" width="21.5" height="64" fill="${R}"/><circle cx="32" cy="32" r="5" fill="${Y}"/>`;
+        break;
+      case 'BR':
+        art = `<rect width="64" height="64" fill="${G}"/><polygon points="32,10 56,32 32,54 8,32" fill="${Y}"/><circle cx="32" cy="32" r="10.5" fill="${B}"/><path d="M22 30q10 5 20 2" fill="none" stroke="${W}" stroke-width="2.2" stroke-linecap="round"/>`;
+        break;
+      case 'EG':
+        art = `<rect width="64" height="21.5" fill="${R}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${K}"/><polygon points="32,25 36,37 28,37" fill="${Y}"/>`;
+        break;
+      default: {
+        const label = (country || '').trim().slice(0, 2) || '旅';
+        art = `<rect width="64" height="64" fill="${W}"/><circle cx="32" cy="32" r="22" fill="none" stroke="${B}" stroke-width="2.2" stroke-dasharray="4 3"/><text x="32" y="37" text-anchor="middle" font-size="16" font-weight="700" fill="${B}" font-family="-apple-system,sans-serif">${escapeHtml(label)}</text>`;
+      }
+    }
+
+    // 加上細緻和紙手繪畫框與柔和光暈，讓每面國旗都呈現一致的插畫質感
+    return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(country || '旅程')} 國旗插畫">
+      ${art}
+      <rect x="0" y="0" width="64" height="64" fill="url(#washi-glow)" opacity="0.2"/>
+      <rect x="2" y="2" width="60" height="60" rx="10" fill="none" stroke="#1E1D1B" stroke-opacity="0.12" stroke-width="1.6"/>
+      <defs>
+        <linearGradient id="washi-glow" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FFFDF8"/>
+          <stop offset="100%" stop-color="#D8CEBC"/>
+        </linearGradient>
+      </defs>
+    </svg>`;
+  }
+
+  function sanitizeSvgMarkup(rawSvg) {
+    const match = String(rawSvg || '').match(/<svg[\s\S]*?<\/svg>/i);
+    if (!match) return null;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(match[0], 'image/svg+xml');
+    if (doc.querySelector('parsererror')) return null;
+    const svg = doc.querySelector('svg');
+    if (!svg) return null;
+    svg.querySelectorAll('script,foreignObject,iframe,object,embed,link,style').forEach((n) => n.remove());
+    svg.querySelectorAll('*').forEach((el) => {
+      [...el.attributes].forEach((attr) => {
+        const name = attr.name.toLowerCase();
+        const val = attr.value.toLowerCase();
+        if (name.startsWith('on') || val.includes('javascript:') || (name === 'href' && !val.startsWith('#'))) {
+          el.removeAttribute(attr.name);
+        }
+      });
+    });
+    if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 64 64');
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    return svg.outerHTML;
+  }
+
+  function getGeminiApiKey() {
+    try {
+      return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setGeminiApiKey(key) {
+    try {
+      const clean = (key || '').trim();
+      if (clean) localStorage.setItem(GEMINI_KEY_STORAGE, clean);
+      else localStorage.removeItem(GEMINI_KEY_STORAGE);
+    } catch (_) {}
+  }
+
+  function getCountryFlagHtml(country) {
+    const key = normalizeCountryKey(country);
+    const cached = key && state.countryFlags && state.countryFlags[key];
+    if (cached) {
+      if (cached.type === 'image' && cached.data) {
+        return `<img src="${cached.data}" alt="${escapeHtml(country)} AI 插畫國旗" />`;
+      }
+      if (cached.type === 'svg' && cached.data) {
+        return cached.data;
+      }
+    }
+    return buildWashiFlagSvg(country);
+  }
+
+  async function generateAiIllustratedFlag(country) {
+    const cleanCountry = String(country || '').trim();
+    if (!cleanCountry) throw new Error('請先輸入國家名稱');
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) throw new Error('請先至「個人」頁設定你的 Gemini API Key');
+
+    const key = normalizeCountryKey(cleanCountry);
+
+    // 優先呼叫 Gemini 圖像模型生成手繪水彩插畫國旗
+    try {
+      const imgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const imgRes = await fetch(imgUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `Create a charming square hand-drawn Japanese picture-book gouache & washi-paper illustrated flag icon for the country "${cleanCountry}". Use soft muted Morandi colors that harmonize with warm cream washi paper (#F5F1E8). Clean minimal flat illustration filling the entire square frame, no text, no watermark, no border frame.`
+            }]
+          }],
+          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+        }),
+      });
+      if (imgRes.ok) {
+        const imgJson = await imgRes.json();
+        const parts = imgJson?.candidates?.[0]?.content?.parts || [];
+        const imgPart = parts.find((p) => p.inlineData && p.inlineData.data);
+        if (imgPart) {
+          const mime = imgPart.inlineData.mimeType || 'image/png';
+          const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 160, 160, 0.84);
+          if (!state.countryFlags) state.countryFlags = {};
+          state.countryFlags[key] = { type: 'image', data: compressed, updatedAt: new Date().toISOString() };
+          saveState();
+          return state.countryFlags[key];
+        }
+      }
+    } catch (_) {
+      // 若圖像模型不可用，往下切換至 Gemini 文字模型生成手繪風 SVG
+    }
+
+    // 備援方案：請 Gemini 2.5 Flash 繪製專屬和紙莫蘭迪插畫 SVG 國旗
+    const svgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const svgRes = await fetch(svgUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: `Draw a minimal, charming Japanese washi-paper illustrated flag for the country "${cleanCountry}" as a single clean <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">...</svg>. Use soft muted low-saturation Morandi tones harmonized with #F5F1E8 cream paper, slightly playful hand-crafted geometric feel, filling the full 64x64 square. Output ONLY raw SVG markup with no markdown fences or text.`
+          }]
+        }]
+      }),
+    });
+    if (!svgRes.ok) {
+      const errText = await svgRes.text().catch(() => '');
+      throw new Error(`Gemini API 回傳錯誤 (${svgRes.status})${errText ? '' : ''}`);
+    }
+    const svgJson = await svgRes.json();
+    const rawText = (svgJson?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
+    const cleanSvg = sanitizeSvgMarkup(rawText);
+    if (!cleanSvg) throw new Error('AI 未回傳有效插畫內容，請稍後再試');
+
+    if (!state.countryFlags) state.countryFlags = {};
+    state.countryFlags[key] = { type: 'svg', data: cleanSvg, updatedAt: new Date().toISOString() };
+    saveState();
+    return state.countryFlags[key];
+  }
+
+  function renderAvatarContent(userName, avatarDataUrl) {
+    if (avatarDataUrl) {
+      return `<img class="avatar-img" src="${avatarDataUrl}" alt="${escapeHtml(userName || 'K')} 頭貼" />`;
+    }
+    const initial = (userName || 'K').trim().charAt(0).toUpperCase() || 'K';
+    return escapeHtml(initial);
   }
 
   // ─── 日期與時間工具（以本地 YYYY-MM-DD 避免 UTC 時區偏移） ───
@@ -242,14 +615,17 @@
 
     return {
       userName: 'K',
+      userAvatar: '',
       appearance: 'system',
       dismissedPwaTip: false,
+      countryFlags: {},
       trips: [
         {
           id: uid(),
           title: '東京 5 日',
           city: '東京',
           country: '日本',
+          coverImage: '',
           startDate: today,
           endDate: end,
           isPinned: true,
@@ -299,6 +675,8 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.trips) && Array.isArray(parsed.packingLists)) {
+          if (!parsed.countryFlags || typeof parsed.countryFlags !== 'object') parsed.countryFlags = {};
+          if (typeof parsed.userAvatar !== 'string') parsed.userAvatar = '';
           return parsed;
         }
       }
@@ -491,13 +869,12 @@
       .sort((a, b) => a.startDate.localeCompare(b.startDate))
       .find((t) => getTripStatus(t) === 'ongoing');
 
-    const initial = (state.userName || 'K').trim().charAt(0).toUpperCase() || 'K';
     const showTip = !isStandalonePWA() && !state.dismissedPwaTip;
 
     root.innerHTML = `
       <div class="page-pad">
         <header class="home-greeting">
-          <div class="avatar-sm">${escapeHtml(initial)}</div>
+          <div class="avatar-sm">${renderAvatarContent(state.userName, state.userAvatar)}</div>
           <div>
             <div class="caption">${getGreeting()}</div>
             <div class="greeting-name">${escapeHtml(state.userName || 'K')}</div>
@@ -506,6 +883,11 @@
 
         ${ongoing ? `
           <section class="ongoing-block">
+            ${ongoing.coverImage ? `
+              <div class="trip-cover-banner">
+                <img src="${ongoing.coverImage}" alt="${escapeHtml(ongoing.title)} 封面" />
+              </div>
+            ` : ''}
             <div class="caption">進行中的行程</div>
             <h1 class="ongoing-title">${escapeHtml(ongoing.title)}</h1>
             <div class="subhead">${formatTodayLong()}</div>
@@ -580,7 +962,10 @@
             return `
               <button type="button" class="trip-card" data-trip-id="${trip.id}">
                 ${ui.isSelecting ? iconHtml(checked ? 'checkCircle' : 'circle', 'trip-check') : ''}
-                <div class="trip-square">${iconHtml(trip.isPinned ? 'pin' : 'minus')}</div>
+                <div class="trip-flag-box">
+                  <div class="trip-flag-inner">${getCountryFlagHtml(trip.country || trip.city)}</div>
+                  ${trip.isPinned ? `<span class="trip-pin-dot" aria-label="已釘選">${iconHtml('pin')}</span>` : ''}
+                </div>
                 <div class="trip-info">
                   <div class="trip-card-title">${escapeHtml(trip.title)}</div>
                   <div class="trip-card-meta">${formatMD(trip.startDate)}–${formatMD(trip.endDate)}&nbsp;&nbsp;${totalDays}天${place ? `&nbsp;&nbsp;${escapeHtml(place)}` : ''}</div>
@@ -728,18 +1113,36 @@
     const initStart = isEdit ? existingTrip.startDate : today;
     const initEnd = isEdit ? existingTrip.endDate : addDaysYMD(today, 4);
     const oldDays = isEdit ? getSortedDays(existingTrip) : [];
+    let draftCover = isEdit ? (existingTrip.coverImage || '') : '';
+    const hasAiKey = Boolean(getGeminiApiKey());
 
     openModal({
       title: isEdit ? '編輯行程' : '新增行程',
       confirmText: isEdit ? '儲存' : '建立',
       bodyHtml: `
         <div class="form-group">
+          <label class="form-label">行程封面相片（選填）</label>
+          <div class="cover-picker">
+            <div class="cover-preview-box ${draftCover ? 'has-img' : ''}" id="f-cover-preview">
+              ${draftCover
+                ? `<img src="${draftCover}" alt="行程封面預覽" />`
+                : `${iconHtml('image')}<span>點擊下方按鈕選擇封面相片</span>`}
+            </div>
+            <div class="cover-actions">
+              <button type="button" class="pill-action-btn" id="btn-pick-cover">${iconHtml('image')}<span>${draftCover ? '更換封面' : '選擇封面'}</span></button>
+              <button type="button" class="pill-action-btn danger" id="btn-remove-cover" ${draftCover ? '' : 'hidden'}><span>移除封面</span></button>
+              <input type="file" id="f-cover-input" accept="image/*" hidden />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
           <label class="form-label" for="f-trip-title">行程名稱</label>
           <input class="form-input" id="f-trip-title" placeholder="例：京都 5 日" value="${escapeHtml(isEdit ? existingTrip.title : '')}" required />
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label class="form-label" for="f-trip-country">國家（個人頁統計）</label>
+            <label class="form-label" for="f-trip-country">國家（顯示插畫國旗）</label>
             <input class="form-input" id="f-trip-country" placeholder="例：日本" value="${escapeHtml(isEdit ? existingTrip.country : '')}" />
           </div>
           <div class="form-group">
@@ -747,6 +1150,18 @@
             <input class="form-input" id="f-trip-city" placeholder="例：京都" value="${escapeHtml(isEdit ? existingTrip.city : '')}" />
           </div>
         </div>
+
+        <div class="flag-preview-row">
+          <div class="trip-flag-box" style="width:44px;height:44px;">
+            <div class="trip-flag-inner" id="f-flag-preview">${getCountryFlagHtml(isEdit ? existingTrip.country : '')}</div>
+          </div>
+          <div class="flag-preview-meta">
+            <span style="font-size:13px;font-weight:600;">插畫國旗預覽</span>
+            <span class="caption" id="f-flag-hint">${hasAiKey ? '已連結 Gemini Key，可一鍵生成 AI 插畫國旗' : '內建和紙插畫國旗（個人頁填 Gemini Key 可由 AI 生成）'}</span>
+          </div>
+          <button type="button" class="pill-action-btn primary" id="btn-ai-flag">${iconHtml('sparkles')}<span>AI 生成</span></button>
+        </div>
+
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="f-trip-start">起始日</label>
@@ -765,6 +1180,84 @@
         const endEl = el.querySelector('#f-trip-end');
         const daysHint = el.querySelector('#f-trip-days-hint');
         const trimWarn = el.querySelector('#f-trip-trim-warn');
+        const countryEl = el.querySelector('#f-trip-country');
+        const flagPreview = el.querySelector('#f-flag-preview');
+        const flagHint = el.querySelector('#f-flag-hint');
+        const aiFlagBtn = el.querySelector('#btn-ai-flag');
+
+        const coverPreview = el.querySelector('#f-cover-preview');
+        const coverInput = el.querySelector('#f-cover-input');
+        const pickCoverBtn = el.querySelector('#btn-pick-cover');
+        const removeCoverBtn = el.querySelector('#btn-remove-cover');
+
+        const refreshCoverUI = () => {
+          if (draftCover) {
+            coverPreview.classList.add('has-img');
+            coverPreview.innerHTML = `<img src="${draftCover}" alt="行程封面預覽" />`;
+            pickCoverBtn.querySelector('span:last-child').textContent = '更換封面';
+            removeCoverBtn.hidden = false;
+          } else {
+            coverPreview.classList.remove('has-img');
+            coverPreview.innerHTML = `${iconHtml('image')}<span>點擊下方按鈕選擇封面相片</span>`;
+            pickCoverBtn.querySelector('span:last-child').textContent = '選擇封面';
+            removeCoverBtn.hidden = true;
+          }
+        };
+
+        pickCoverBtn.addEventListener('click', () => {
+          coverInput.value = '';
+          coverInput.click();
+        });
+        coverPreview.addEventListener('click', () => {
+          coverInput.value = '';
+          coverInput.click();
+        });
+        removeCoverBtn.addEventListener('click', () => {
+          draftCover = '';
+          refreshCoverUI();
+        });
+        coverInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            showToast('正在處理封面相片...');
+            draftCover = await compressImageFile(file, 960, 540, 0.78);
+            refreshCoverUI();
+            showToast('封面相片已載入');
+          } catch (err) {
+            showToast(err.message || '圖片處理失敗');
+          }
+        });
+
+        countryEl.addEventListener('input', () => {
+          flagPreview.innerHTML = getCountryFlagHtml(countryEl.value);
+        });
+
+        aiFlagBtn.addEventListener('click', async () => {
+          const c = countryEl.value.trim();
+          if (!c) {
+            showToast('請先輸入國家名稱');
+            countryEl.focus();
+            return;
+          }
+          if (!getGeminiApiKey()) {
+            showToast('請先到「個人」頁填入你的 Gemini API Key');
+            return;
+          }
+          aiFlagBtn.disabled = true;
+          flagHint.textContent = `AI 正在為「${c}」繪製插畫國旗...`;
+          try {
+            await generateAiIllustratedFlag(c);
+            flagPreview.innerHTML = getCountryFlagHtml(c);
+            flagHint.textContent = `已完成「${c}」AI 插畫國旗並儲存在本機！`;
+            showToast(`已生成「${c}」AI 插畫國旗`);
+          } catch (err) {
+            flagHint.textContent = err.message || 'AI 生成失敗';
+            showToast(err.message || 'AI 生成失敗');
+          } finally {
+            aiFlagBtn.disabled = false;
+          }
+        });
 
         const refreshHint = () => {
           const s = startEl.value || initStart;
@@ -801,6 +1294,18 @@
         const rawEnd = el.querySelector('#f-trip-end').value || startDate;
         const endDate = rawEnd >= startDate ? rawEnd : startDate;
 
+        const maybeAutoGenerateFlag = () => {
+          const cKey = normalizeCountryKey(country);
+          if (cKey && getGeminiApiKey() && !(state.countryFlags && state.countryFlags[cKey])) {
+            generateAiIllustratedFlag(country)
+              .then(() => {
+                showToast(`已自動生成「${country}」AI 插畫國旗`);
+                render();
+              })
+              .catch(() => {});
+          }
+        };
+
         if (isEdit) {
           const newCount = Math.max(1, diffDaysYMD(startDate, endDate) + 1);
           const removedStops = oldDays.slice(newCount).reduce((acc, d) => acc + (d.stops ? d.stops.length : 0), 0);
@@ -811,6 +1316,7 @@
           existingTrip.title = title;
           existingTrip.country = country;
           existingTrip.city = city;
+          existingTrip.coverImage = draftCover;
           existingTrip.startDate = startDate;
           existingTrip.endDate = endDate;
 
@@ -828,6 +1334,7 @@
           saveState();
           showToast(`已更新「${title}」`);
           render();
+          maybeAutoGenerateFlag();
           return true;
         }
 
@@ -836,6 +1343,7 @@
           title,
           city,
           country,
+          coverImage: draftCover,
           startDate,
           endDate,
           isPinned: false,
@@ -846,6 +1354,7 @@
         saveState();
         showToast(`已建立「${title}」`);
         render();
+        maybeAutoGenerateFlag();
         return true;
       },
     });
@@ -875,6 +1384,11 @@
 
         <div class="page-pad">
           <div class="overview-hero">
+            ${trip.coverImage ? `
+              <div class="trip-cover-banner">
+                <img src="${trip.coverImage}" alt="${escapeHtml(trip.title)} 封面" />
+              </div>
+            ` : ''}
             <div class="overview-meta">
               <h1 class="overview-title">${escapeHtml(trip.title)}</h1>
               ${subPlace ? `<div class="subhead">${escapeHtml(subPlace)}</div>` : ''}
@@ -1699,13 +2213,19 @@
     const uniqueCountries = new Set(
       state.trips.map((t) => (t.country || '').trim()).filter(Boolean)
     ).size;
-    const initial = (state.userName || 'K').trim().charAt(0).toUpperCase() || 'K';
+    const hasAiKey = Boolean(getGeminiApiKey());
 
     root.innerHTML = `
       <div class="page-pad">
         <div class="profile-head">
-          <div class="avatar-lg">${escapeHtml(initial)}</div>
-          <div class="profile-name">${escapeHtml(state.userName || 'K')}</div>
+          <button type="button" class="avatar-edit-wrap" id="btn-change-avatar" aria-label="更換個人頭貼">
+            <div class="avatar-lg">${renderAvatarContent(state.userName, state.userAvatar)}</div>
+            <span class="avatar-cam-badge">${iconHtml('camera')}</span>
+          </button>
+          <div class="profile-name-col">
+            <div class="profile-name">${escapeHtml(state.userName || 'K')}</div>
+            ${state.userAvatar ? '<button type="button" class="avatar-reset-btn" id="btn-reset-avatar">恢復預設文字頭貼</button>' : '<div class="caption">點擊頭貼更換相片</div>'}
+          </div>
           <button type="button" class="profile-edit-btn" id="btn-edit-name" aria-label="修改名稱">
             ${iconHtml('pencil')}
           </button>
@@ -1742,6 +2262,14 @@
             </div>
           </div>
 
+          <button type="button" class="settings-row-btn" id="btn-ai-key">
+            <span class="settings-row-left">${iconHtml('sparkles')}<span>AI 插畫國旗（Gemini Key）</span></span>
+            <span class="api-key-row">
+              <span class="api-badge ${hasAiKey ? 'active' : ''}">${hasAiKey ? '已設定' : '未設定'}</span>
+              ${iconHtml('chevronRight', 'chevron')}
+            </span>
+          </button>
+
           <button type="button" class="settings-row-btn" id="btn-export-json">
             <span class="settings-row-left">${iconHtml('upload')}<span>備份資料（匯出 JSON）</span></span>
             ${iconHtml('chevronRight', 'chevron')}
@@ -1764,6 +2292,24 @@
         </footer>
       </div>
     `;
+
+    document.getElementById('btn-change-avatar').addEventListener('click', () => {
+      const input = document.getElementById('avatar-file-input');
+      input.value = '';
+      input.click();
+    });
+
+    const resetAvatarBtn = document.getElementById('btn-reset-avatar');
+    if (resetAvatarBtn) {
+      resetAvatarBtn.addEventListener('click', () => {
+        state.userAvatar = '';
+        saveState();
+        showToast('已恢復預設頭貼');
+        render();
+      });
+    }
+
+    document.getElementById('btn-ai-key').addEventListener('click', openAiKeyModal);
 
     const checkBtn = document.getElementById('btn-check-update');
     if (checkBtn) {
@@ -1826,14 +2372,51 @@
     });
   }
 
+  function openAiKeyModal() {
+    const currentKey = getGeminiApiKey();
+    openModal({
+      title: 'AI 插畫國旗設定',
+      confirmText: '儲存',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label" for="f-gemini-key">Gemini API Key（僅保存在本機）</label>
+          <input class="form-input" type="password" id="f-gemini-key" placeholder="貼上 AIza... 開頭的金鑰" value="${escapeHtml(currentKey)}" autocomplete="off" />
+        </div>
+        <div class="caption" style="line-height:1.6;">
+          設定你自己的免費 Google AI Studio（Gemini）API Key 後，在「新增／編輯行程」設定國家時，可透過 Gemini 即時生成專屬和紙水彩風格的插畫國旗並快取在本機。此金鑰<strong>不會</strong>上傳到 GitHub，也不會匯出到 JSON 備份檔。<br/>
+          未設定金鑰時，App 會自動使用內建的 35+ 國和紙插畫向量國旗。
+        </div>
+        ${currentKey ? '<button type="button" class="pill-action-btn danger" id="btn-clear-ai-key">清除已儲存的金鑰</button>' : ''}
+      `,
+      onMount(el) {
+        const clearBtn = el.querySelector('#btn-clear-ai-key');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            el.querySelector('#f-gemini-key').value = '';
+          });
+        }
+      },
+      onConfirm(el) {
+        const val = el.querySelector('#f-gemini-key').value.trim();
+        setGeminiApiKey(val);
+        showToast(val ? '已儲存 Gemini API Key' : '已清除 Gemini API Key');
+        render();
+        return true;
+      },
+    });
+  }
+
   function exportBackupJson() {
     const payload = {
       exportedAt: new Date().toISOString(),
       userName: state.userName || 'K',
+      userAvatar: state.userAvatar || '',
+      countryFlags: state.countryFlags || {},
       trips: state.trips.map((t) => ({
         title: t.title,
         city: t.city || '',
         country: t.country || '',
+        coverImage: t.coverImage || '',
         startDate: parseYMD(t.startDate).toISOString(),
         endDate: parseYMD(t.endDate).toISOString(),
         isPinned: Boolean(t.isPinned),
@@ -1909,6 +2492,8 @@
         };
 
         state.userName = data.userName || state.userName || 'K';
+        if (typeof data.userAvatar === 'string') state.userAvatar = data.userAvatar;
+        if (data.countryFlags && typeof data.countryFlags === 'object') state.countryFlags = data.countryFlags;
         state.trips = data.trips.map((t) => {
           const sDate = normalizeYMD(t.startDate);
           const eDate = normalizeYMD(t.endDate);
@@ -1935,6 +2520,7 @@
             title: t.title || '未命名行程',
             city: t.city || '',
             country: t.country || '',
+            coverImage: typeof t.coverImage === 'string' ? t.coverImage : '',
             startDate: sDate,
             endDate: eDate,
             isPinned: Boolean(t.isPinned),
@@ -1972,11 +2558,26 @@
     handleImportFile(e.target.files && e.target.files[0]);
   });
 
+  document.getElementById('avatar-file-input').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      showToast('正在處理頭貼相片...');
+      state.userAvatar = await compressImageFile(file, 256, 256, 0.82);
+      saveState();
+      showToast('已更新個人頭貼');
+      render();
+    } catch (err) {
+      showToast(err.message || '頭貼處理失敗');
+    }
+  });
+
   // ─── 共用 Bottom Sheet Modal ───
   function openModal({ title, confirmText, bodyHtml, onMount, onConfirm }) {
     const root = document.getElementById('modal-root');
     root.classList.remove('closing');
     root.hidden = false;
+    document.body.classList.add('modal-open');
     root.innerHTML = `
       <div class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
         <div class="sheet-header">
@@ -1993,6 +2594,7 @@
       if (isClosing) return;
       isClosing = true;
       root.classList.add('closing');
+      document.body.classList.remove('modal-open');
       setTimeout(() => {
         root.hidden = true;
         root.classList.remove('closing');
