@@ -1,4 +1,4 @@
-/* TransitTrip PWA — 和紙白 (#F5F1E8) 與低飽和莫蘭迪地鐵美學 */
+/* TransitTrip PWA — 和紙白 (#F5F1E8) × 圓潤留白 × 低飽和莫蘭迪地鐵美學 */
 
 :root {
   --bg: #F5F1E8;
@@ -6,11 +6,19 @@
   --surface-2: #EBE6DB;
   --text: #1E1D1B;
   --text-2: #7A756D;
-  --border: #DDD7CB;
+  --border: #DFD9CD;
   --btn-bg: #181818;
   --btn-text: #FFFFFF;
   --danger: #B94A48;
-  --shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+
+  /* 統一圓角與柔和層次 */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --shadow: 0 8px 24px rgba(30, 29, 27, 0.08);
+  --card-shadow: 0 2px 10px rgba(30, 29, 27, 0.04);
 
   /* 每日專屬低飽和度莫蘭迪/和風地鐵路線色 */
   --day-0: #3E5870; /* D1 霧紺藍 */
@@ -23,7 +31,7 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-space: calc(96px + var(--safe-bottom));
+  --tabbar-space: calc(104px + var(--safe-bottom));
 }
 
 :root[data-theme="dark"] {
@@ -32,11 +40,12 @@
   --surface-2: #2F2C28;
   --text: #F2EFE9;
   --text-2: #A8A39A;
-  --border: #3D3A35;
+  --border: #3B3833;
   --btn-bg: #F2EFE9;
   --btn-text: #181818;
   --danger: #E06C65;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -46,11 +55,12 @@
     --surface-2: #2F2C28;
     --text: #F2EFE9;
     --text-2: #A8A39A;
-    --border: #3D3A35;
+    --border: #3B3833;
     --btn-bg: #F2EFE9;
     --btn-text: #181818;
     --danger: #E06C65;
-    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
   }
 }
 
@@ -207,7 +217,7 @@ button:disabled {
   #app-shell {
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
-    box-shadow: 0 0 32px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 0 36px rgba(0, 0, 0, 0.06);
   }
 }
 
@@ -215,10 +225,6 @@ button:disabled {
   min-height: 100dvh;
   padding-top: var(--safe-top);
   padding-bottom: var(--tabbar-space);
-}
-
-.view-root.no-tabbar {
-  padding-bottom: calc(24px + var(--safe-bottom));
 }
 
 .icon {
@@ -245,8 +251,8 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 52px;
-  padding: 0 14px;
+  height: 54px;
+  padding: 0 16px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -258,7 +264,8 @@ button:disabled {
   font-size: 15px;
   font-weight: 500;
   color: var(--text);
-  padding: 6px 6px 6px 2px;
+  padding: 6px 8px 6px 2px;
+  border-radius: var(--radius-xs);
   min-width: 64px;
   flex-shrink: 0;
 }
@@ -285,23 +292,20 @@ button:disabled {
   font-size: 15px;
   font-weight: 600;
   color: var(--text);
-  padding: 6px 4px;
+  padding: 6px 6px;
+  border-radius: var(--radius-xs);
 }
 
 /* ─── 共用區塊與排版 ─── */
 .page-pad {
-  padding: 14px 22px 24px;
-}
-
-.page-pad-sm {
-  padding: 14px 20px 24px;
+  padding: 18px 22px 28px;
 }
 
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px 12px;
+  padding: 18px 22px 14px;
 }
 
 .page-title {
@@ -315,14 +319,19 @@ button:disabled {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .text-btn {
   font-size: 15px;
   font-weight: 550;
   color: var(--text);
-  padding: 6px 4px;
+  padding: 6px 10px;
+  border-radius: var(--radius-xs);
+}
+
+.text-btn:active {
+  background: var(--surface-2);
 }
 
 .text-btn.danger {
@@ -340,22 +349,23 @@ button:disabled {
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: 16px 18px;
+  padding: 15px 18px;
   background: var(--btn-bg);
   color: var(--btn-text);
+  border-radius: var(--radius-md);
   font-size: 16px;
   font-weight: 650;
   letter-spacing: 0.01em;
-  transition: opacity 0.15s ease, transform 0.12s ease;
+  box-shadow: 0 4px 14px rgba(24, 24, 24, 0.12);
 }
 
 .primary-btn:active {
-  opacity: 0.85;
-  transform: scale(0.99);
+  opacity: 0.88;
+  transform: scale(0.98);
 }
 
 .caption {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-2);
 }
 
@@ -368,18 +378,12 @@ button:disabled {
 .tabbar-wrap {
   position: fixed;
   left: 50%;
-  bottom: calc(10px + var(--safe-bottom));
+  bottom: calc(12px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: calc(100% - 48px);
-  max-width: 432px;
+  width: calc(100% - 44px);
+  max-width: 436px;
   z-index: 40;
   transition: transform 0.22s ease, opacity 0.2s ease;
-}
-
-.tabbar-wrap.hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 24px);
 }
 
 .tabbar {
@@ -389,8 +393,8 @@ button:disabled {
   gap: 0;
   padding: 6px;
   background: var(--surface);
-  border: 0.8px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
   box-shadow: var(--shadow);
 }
 
@@ -400,7 +404,7 @@ button:disabled {
   left: 6px;
   width: calc((100% - 12px) / 4);
   height: calc(100% - 12px);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
   transition: transform 0.32s cubic-bezier(0.32, 1.12, 0.48, 1);
   pointer-events: none;
@@ -416,7 +420,7 @@ button:disabled {
   justify-content: center;
   gap: 4px;
   padding: 9px 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--text-2);
   transition: color 0.22s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -449,15 +453,16 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 8px;
-  margin-bottom: 30px;
+  margin-top: 6px;
+  margin-bottom: 26px;
 }
 
 .avatar-sm {
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   background: var(--surface-2);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -478,6 +483,11 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
 }
 
 .ongoing-title {
@@ -489,9 +499,11 @@ button:disabled {
 }
 
 .empty-card {
-  padding: 20px;
+  padding: 24px 22px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -505,12 +517,14 @@ button:disabled {
 }
 
 .pwa-tip {
-  margin-top: 28px;
-  padding: 14px 16px;
+  margin-top: 22px;
+  padding: 15px 18px;
   background: var(--surface);
   border: 1px solid var(--border);
-  font-size: 12px;
-  line-height: 1.55;
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
+  font-size: 12.5px;
+  line-height: 1.6;
   color: var(--text-2);
 }
 
@@ -520,17 +534,23 @@ button:disabled {
 
 /* ─── 2. 我的行程 (TripsView) ─── */
 .search-wrap {
-  padding: 0 20px 12px;
+  padding: 0 22px 14px;
 }
 
 .search-box {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: var(--bg);
+  gap: 9px;
+  padding: 11px 15px;
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.search-box:focus-within {
+  border-color: var(--text-2);
+  box-shadow: var(--card-shadow);
 }
 
 .search-box .icon {
@@ -556,11 +576,11 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 10px 20px;
+  padding: 11px 18px;
+  margin: 0 22px 14px;
   background: var(--surface-2);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .select-action {
@@ -570,6 +590,8 @@ button:disabled {
   font-size: 14px;
   font-weight: 550;
   color: var(--text);
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
 }
 
 .select-action.danger {
@@ -583,23 +605,24 @@ button:disabled {
 }
 
 .trip-sections {
-  padding: 8px 20px 24px;
+  padding: 6px 22px 28px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 
 .trip-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .section-label {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-2);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
+  padding-left: 2px;
 }
 
 .trip-card {
@@ -608,15 +631,17 @@ button:disabled {
   gap: 14px;
   width: 100%;
   text-align: left;
-  padding: 14px;
+  padding: 16px;
   background: var(--surface);
-  border: 0.8px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
   transition: background-color 0.18s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
 }
 
 .trip-card:active {
   background: var(--surface-2);
-  transform: scale(0.985);
+  transform: scale(0.982);
 }
 
 .trip-check {
@@ -626,8 +651,9 @@ button:disabled {
 }
 
 .trip-square {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
   background: var(--btn-bg);
   color: var(--btn-text);
   display: flex;
@@ -657,14 +683,18 @@ button:disabled {
 }
 
 .trip-card-meta {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
 .trip-badge {
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 550;
   color: var(--text-2);
+  background: var(--surface-2);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
 }
 
@@ -676,6 +706,15 @@ button:disabled {
 }
 
 /* ─── 3. 行程總覽頁 (TripOverviewView) ─── */
+.overview-hero {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  margin-bottom: 20px;
+}
+
 .overview-meta {
   display: flex;
   flex-direction: column;
@@ -685,7 +724,7 @@ button:disabled {
 
 .overview-title {
   margin: 0;
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -693,8 +732,9 @@ button:disabled {
 .progress-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 0 18px;
+  gap: 9px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
 .progress-city {
@@ -711,25 +751,36 @@ button:disabled {
 
 .transit-progress-track {
   width: 100%;
-  height: 3px;
+  height: 4px;
+  border-radius: var(--radius-pill);
   background: var(--border);
 }
 
 .transit-progress-fill {
   position: absolute;
   left: 0;
-  height: 3px;
+  height: 4px;
+  border-radius: var(--radius-pill);
   background: var(--text);
-  min-width: 8px;
+  min-width: 10px;
 }
 
 .transit-progress-dot {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: var(--text);
+  border: 2.5px solid var(--surface);
   transform: translateX(-50%);
+}
+
+.overview-links-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
 }
 
 .overview-link {
@@ -737,17 +788,18 @@ button:disabled {
   align-items: center;
   gap: 16px;
   width: 100%;
-  padding: 15px 0;
+  padding: 17px 20px;
   text-align: left;
   border-bottom: 1px solid var(--border);
 }
 
-.overview-link:first-of-type {
-  border-top: 1px solid var(--border);
+.overview-link:last-child {
+  border-bottom: none;
 }
 
 .overview-link:active {
-  opacity: 0.65;
+  background: var(--surface-2);
+  transform: scale(0.99);
 }
 
 .overview-link-icon {
@@ -761,15 +813,15 @@ button:disabled {
 }
 
 .overview-link-title {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 650;
   color: var(--text);
 }
 
 .overview-link-sub {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-2);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .chevron {
@@ -783,9 +835,12 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 20px;
+  margin: 14px 20px 6px;
+  padding: 14px 18px;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
 }
 
 .sysmap-header .icon {
@@ -800,7 +855,7 @@ button:disabled {
 }
 
 .sysmap-list {
-  padding: 14px 20px 32px;
+  padding: 16px 20px 32px;
 }
 
 .sysmap-day {
@@ -813,13 +868,14 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 34px;
+  width: 36px;
   flex-shrink: 0;
 }
 
 .day-badge {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -827,12 +883,15 @@ button:disabled {
   font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
 .trunk-line {
-  width: 2px;
+  width: 2.5px;
+  border-radius: var(--radius-pill);
   flex: 1;
   background: var(--border);
+  margin: 4px 0;
 }
 
 .sysmap-content {
@@ -866,13 +925,23 @@ button:disabled {
 }
 
 .sysmap-toggle {
-  padding: 6px 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-xs);
   color: var(--text-2);
+}
+
+.sysmap-toggle:active {
+  background: var(--surface-2);
 }
 
 .sysmap-toggle .icon {
   width: 15px;
   height: 15px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sysmap-toggle.expanded .icon {
+  transform: rotate(180deg);
 }
 
 /* 展開：垂直站點列表 */
@@ -881,19 +950,23 @@ button:disabled {
   flex-direction: column;
   width: 100%;
   text-align: left;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .v-station-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 34px;
+  height: 36px;
 }
 
 .v-station-track {
   position: relative;
   width: 16px;
-  height: 34px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -902,9 +975,10 @@ button:disabled {
 
 .v-station-line {
   position: absolute;
-  top: 17px;
+  top: 18px;
   width: 3px;
-  height: 34px;
+  height: 36px;
+  border-radius: var(--radius-pill);
 }
 
 .v-station-ring {
@@ -913,7 +987,7 @@ button:disabled {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--surface);
   border: 2.5px solid currentColor;
 }
 
@@ -922,6 +996,7 @@ button:disabled {
   z-index: 1;
   width: 11px;
   height: 3px;
+  border-radius: var(--radius-pill);
 }
 
 .v-station-name {
@@ -939,7 +1014,11 @@ button:disabled {
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .h-line-bar {
@@ -953,7 +1032,7 @@ button:disabled {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--surface);
   border: 2.5px solid currentColor;
   flex-shrink: 0;
 }
@@ -966,6 +1045,7 @@ button:disabled {
 .h-tick {
   width: 3px;
   height: 10px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
 }
 
@@ -988,7 +1068,7 @@ button:disabled {
   display: flex;
   gap: 10px;
   overflow-x: auto;
-  padding: 10px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   scrollbar-width: none;
@@ -1002,21 +1082,23 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .day-tab-box {
-  width: 44px;
-  height: 32px;
+  width: 48px;
+  height: 34px;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
+  background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-2);
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.16s ease;
 }
 
 .day-tab.active .day-tab-box {
@@ -1024,21 +1106,24 @@ button:disabled {
 }
 
 .day-tab-bar {
-  width: 44px;
-  height: 2.5px;
+  width: 24px;
+  height: 3px;
+  border-radius: var(--radius-pill);
   background: transparent;
+  transition: background-color 0.2s ease;
 }
 
 .day-header {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 20px;
+  padding: 20px 22px;
 }
 
 .day-badge-lg {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1046,6 +1131,7 @@ button:disabled {
   font-size: 16px;
   font-weight: 700;
   flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
 }
 
 .day-header-text {
@@ -1062,10 +1148,12 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 8px 12px;
+  padding: 9px 14px;
+  border-radius: var(--radius-pill);
   color: #FFFFFF;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 650;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
 .add-stop-btn .icon {
@@ -1074,7 +1162,7 @@ button:disabled {
 }
 
 .timeline-list {
-  padding: 0 20px 32px;
+  padding: 0 22px 32px;
 }
 
 .timeline-row {
@@ -1086,7 +1174,7 @@ button:disabled {
 .timeline-time {
   width: 44px;
   text-align: right;
-  font-size: 12px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
   padding-top: 9px;
@@ -1097,15 +1185,15 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 34px;
+  width: 36px;
   flex-shrink: 0;
 }
 
 .timeline-node {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: var(--bg);
+  background: var(--surface);
   border: 2.2px solid currentColor;
   display: flex;
   align-items: center;
@@ -1120,14 +1208,16 @@ button:disabled {
 
 .timeline-connector {
   width: 2.5px;
+  border-radius: var(--radius-pill);
   flex: 1;
   min-height: 54px;
+  margin: 3px 0;
 }
 
 .timeline-body {
   flex: 1;
   min-width: 0;
-  padding-top: 4px;
+  padding-top: 3px;
 }
 
 .timeline-head {
@@ -1141,11 +1231,11 @@ button:disabled {
   font-size: 16px;
   font-weight: 650;
   color: var(--text);
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .timeline-duration {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-2);
   margin-top: 4px;
 }
@@ -1168,10 +1258,11 @@ button:disabled {
 .timeline-notes {
   font-size: 12px;
   color: var(--text-2);
-  margin-top: 5px;
-  padding: 6px 8px;
+  margin-top: 7px;
+  padding: 8px 11px;
   background: var(--surface);
-  border-left: 2px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
   white-space: pre-wrap;
 }
 
@@ -1184,32 +1275,37 @@ button:disabled {
 .stop-edit-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
-.icon-btn-edit {
-  width: 28px;
-  height: 28px;
+.icon-btn-edit,
+.icon-btn-delete {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.icon-btn-edit {
   color: var(--text-2);
 }
 
 .icon-btn-delete {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   color: var(--danger);
+}
+
+.icon-btn-edit:active,
+.icon-btn-delete:active {
+  background: var(--surface-2);
 }
 
 .icon-btn-edit .icon,
 .icon-btn-delete .icon {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 /* ─── 6. 地圖頁 (TripMapView) ─── */
@@ -1217,7 +1313,7 @@ button:disabled {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 10px 16px;
+  padding: 10px 18px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
   scrollbar-width: none;
@@ -1228,7 +1324,8 @@ button:disabled {
 }
 
 .map-chip {
-  padding: 5px 12px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
   font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--border);
@@ -1243,10 +1340,14 @@ button:disabled {
 
 .map-canvas-wrap {
   position: relative;
-  height: 52vh;
-  min-height: 300px;
+  height: 50vh;
+  min-height: 290px;
+  margin: 12px 18px 0;
   background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
 }
 
 #trip-leaflet-map {
@@ -1261,9 +1362,10 @@ button:disabled {
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  padding: 7px 14px;
+  padding: 8px 16px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
   font-size: 12px;
   color: var(--text);
   box-shadow: var(--shadow);
@@ -1285,7 +1387,7 @@ button:disabled {
 }
 
 .map-stop-list {
-  padding: 14px 18px 28px;
+  padding: 16px 18px 28px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1295,14 +1397,17 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
+  padding: 14px;
   background: var(--surface);
-  border: 0.8px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
 }
 
 .map-stop-badge {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1318,7 +1423,7 @@ button:disabled {
 }
 
 .map-stop-title {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -1332,6 +1437,7 @@ button:disabled {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-top: 2px;
 }
 
 .map-nav-links {
@@ -1341,8 +1447,9 @@ button:disabled {
 }
 
 .mini-link-btn {
-  padding: 5px 8px;
-  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -1352,19 +1459,21 @@ button:disabled {
 
 /* ─── 7. 行李清單 (PackingView) ─── */
 .packing-list-wrap {
-  padding: 6px 20px 24px;
+  padding: 6px 22px 28px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .packing-list-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   background: var(--surface);
-  border: 0.8px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
 }
 
 .packing-list-main {
@@ -1383,22 +1492,28 @@ button:disabled {
 .packing-add-row {
   display: flex;
   gap: 10px;
-  padding: 16px 20px;
+  padding: 16px 22px;
 }
 
 .packing-add-input {
   flex: 1;
-  padding: 10px 12px;
+  padding: 11px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-size: 16px;
   outline: none;
 }
 
+.packing-add-input:focus {
+  border-color: var(--text-2);
+}
+
 .packing-add-btn {
-  padding: 10px 18px;
+  padding: 11px 20px;
   background: var(--btn-bg);
   color: var(--btn-text);
+  border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 650;
   flex-shrink: 0;
@@ -1408,9 +1523,11 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 13px 16px;
+  padding: 14px 16px;
   background: var(--surface);
-  border: 0.8px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
 }
 
 .packing-item-toggle {
@@ -1423,8 +1540,8 @@ button:disabled {
 }
 
 .packing-item-toggle .icon {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
 }
 
 .packing-item-text {
@@ -1443,7 +1560,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding-top: 12px;
+  padding-top: 8px;
   margin-bottom: 24px;
 }
 
@@ -1469,8 +1586,11 @@ button:disabled {
 }
 
 .profile-edit-btn {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1478,8 +1598,8 @@ button:disabled {
 }
 
 .profile-edit-btn .icon {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 
 /* 地鐵裝飾線 */
@@ -1492,6 +1612,7 @@ button:disabled {
 .transit-decor-solid {
   flex: 1;
   height: 2.5px;
+  border-radius: var(--radius-pill);
   background: var(--text);
 }
 
@@ -1523,10 +1644,12 @@ button:disabled {
 .stats-card {
   display: flex;
   align-items: center;
-  padding: 16px 0;
+  padding: 18px 0;
   background: var(--surface);
-  border: 0.8px solid var(--border);
-  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  margin-bottom: 22px;
 }
 
 .stat-col {
@@ -1538,24 +1661,27 @@ button:disabled {
 }
 
 .stat-num {
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-divider {
   width: 1px;
-  height: 36px;
+  height: 38px;
   background: var(--border);
 }
 
 .settings-card {
   background: var(--surface);
-  border: 0.8px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
 }
 
 .settings-block {
-  padding: 16px;
+  padding: 18px;
 }
 
 .settings-label {
@@ -1575,26 +1701,26 @@ button:disabled {
 .segmented {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  padding: 3px;
+  padding: 4px;
   background: var(--surface-2);
-  border-radius: 8px;
-  gap: 3px;
+  border-radius: var(--radius-sm);
+  gap: 4px;
 }
 
 .seg-btn {
-  padding: 7px 6px;
+  padding: 8px 6px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text-2);
-  border-radius: 6px;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  border-radius: 9px;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .seg-btn.active {
   background: var(--surface);
   color: var(--text);
   font-weight: 650;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
 .settings-row-btn {
@@ -1602,26 +1728,60 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 16px;
+  padding: 17px 18px;
   text-align: left;
   border-top: 1px solid var(--border);
 }
 
 .settings-row-btn:active {
   background: var(--surface-2);
+  transform: scale(0.99);
 }
 
 .settings-row-left {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 550;
 }
 
 .settings-row-left .icon {
   width: 17px;
   height: 17px;
+}
+
+/* 個人頁版本資訊區塊 */
+.version-footer {
+  margin-top: 26px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.version-meta {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+
+.version-check-btn {
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+
+.version-check-btn:active {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 /* ─── Modal / Bottom Sheet ─── */
@@ -1653,32 +1813,13 @@ button:disabled {
   overflow-y: auto;
   background: var(--bg);
   border-top: 1px solid var(--border);
-  border-radius: 18px 18px 0 0;
-  padding-bottom: calc(20px + var(--safe-bottom));
+  border-radius: 24px 24px 0 0;
+  padding-bottom: calc(22px + var(--safe-bottom));
   animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-root.closing .sheet {
   animation: sheetDown 0.18s cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
-.form-hint-warn {
-  padding: 10px 12px;
-  background: var(--surface-2);
-  border-left: 3px solid var(--danger);
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text);
-}
-
-.sysmap-toggle .icon {
-  width: 15px;
-  height: 15px;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.sysmap-toggle.expanded .icon {
-  transform: rotate(180deg);
 }
 
 .sheet-header {
@@ -1688,7 +1829,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px;
+  padding: 15px 18px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
@@ -1699,33 +1840,35 @@ button:disabled {
 }
 
 .sheet-body {
-  padding: 18px 20px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .form-label {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-2);
+  padding-left: 2px;
 }
 
 .form-input, .form-select, .form-textarea {
   width: 100%;
-  padding: 11px 12px;
+  padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-size: 16px;
   color: var(--text);
   outline: none;
-  border-radius: 0;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .form-input:focus, .form-select:focus, .form-textarea:focus {
@@ -1734,7 +1877,7 @@ button:disabled {
 
 .form-textarea {
   resize: vertical;
-  min-height: 82px;
+  min-height: 86px;
 }
 
 .form-row-2 {
@@ -1747,9 +1890,10 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
 .stepper-controls {
@@ -1759,10 +1903,11 @@ button:disabled {
 }
 
 .stepper-btn {
-  width: 34px;
-  height: 30px;
+  width: 36px;
+  height: 32px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
   font-size: 18px;
   font-weight: 600;
   display: flex;
@@ -1781,9 +1926,10 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 10px 4px;
+  padding: 11px 4px;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-size: 11.5px;
   color: var(--text-2);
 }
@@ -1799,15 +1945,27 @@ button:disabled {
   border-color: var(--btn-bg);
 }
 
+.form-hint-warn {
+  padding: 11px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--danger);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
 /* ─── Toast ─── */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(92px + var(--safe-bottom));
+  bottom: calc(96px + var(--safe-bottom));
   transform: translate(-50%, 16px);
   background: var(--btn-bg);
   color: var(--btn-text);
-  padding: 10px 16px;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
   font-size: 13px;
   font-weight: 550;
   opacity: 0;
@@ -1816,6 +1974,7 @@ button:disabled {
   transition: opacity 0.2s ease, transform 0.2s ease;
   max-width: calc(100% - 48px);
   text-align: center;
+  box-shadow: var(--shadow);
 }
 
 .toast.show {
