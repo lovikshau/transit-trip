@@ -6,8 +6,8 @@
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.13';
-  const APP_BUILD_TIME = '2026/11/28 17:30';
+  const APP_VERSION = 'v1.14';
+  const APP_BUILD_TIME = '2026/11/28 17:34';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -1053,51 +1053,30 @@ Strict style rules:
     }
   }
 
-  // 確保切換背景或關閉前資料已同步，且 iOS 26 冷啟動不殘留底部視窗截斷偏移
-  function syncStandaloneViewportHeight() {
-    if (!isStandalonePWA()) return;
-    document.documentElement.classList.add('is-standalone');
-    const activeTag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
-    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;';
-    document.body.appendChild(probe);
-    const lvhPx = probe.getBoundingClientRect().height || 0;
-    const safeTopPx = parseFloat(getComputedStyle(probe).paddingTop) || 0;
-    probe.remove();
-
-    const isPortrait = window.innerHeight >= window.innerWidth;
-    const screenH = isPortrait
-      ? Math.max(window.screen.height || 0, window.screen.width || 0)
-      : Math.min(window.screen.height || 0, window.screen.width || 0);
-
-    // 若 safe-area-inset-top > 20px 代表 WebView 貼齊物理螢幕頂端（如 iOS 26 滿版模式），直接取至 screenH 避免底部被幽靈工具列截斷；
-    // 若 safe-area-inset-top === 0 代表系統狀態列在 WebView 外部（如 iOS 27），取 lvh 與 innerHeight 較大值不超出底部
-    const baseH = Math.max(lvhPx, window.innerHeight || 0, document.documentElement.clientHeight || 0);
-    const targetH = safeTopPx > 20 && screenH > baseH ? screenH : baseH;
-    if (targetH > 0) {
-      document.documentElement.style.setProperty('--standalone-vh', `${Math.round(targetH)}px`);
-    }
-  }
-
+  // 確保切換背景或關閉前資料已同步，並清除任何殘留整頁捲動偏移
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveState();
-    else syncStandaloneViewportHeight();
   });
   window.addEventListener('pagehide', () => saveState());
-  window.addEventListener('pageshow', () => {
-    window.scrollTo(0, 0);
-    syncStandaloneViewportHeight();
-    setTimeout(syncStandaloneViewportHeight, 120);
-  });
-  window.addEventListener('resize', syncStandaloneViewportHeight);
-  window.addEventListener('orientationchange', () => setTimeout(syncStandaloneViewportHeight, 150));
-  window.addEventListener('load', () => {
-    syncStandaloneViewportHeight();
-    setTimeout(syncStandaloneViewportHeight, 120);
-  });
-  syncStandaloneViewportHeight();
+  window.addEventListener('pageshow', () => window.scrollTo(0, 0));
+
+  function readViewportMetricsText() {
+    try {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+      document.body.appendChild(probe);
+      const cs = getComputedStyle(probe);
+      const st = Math.round(parseFloat(cs.paddingTop) || 0);
+      const sb = Math.round(parseFloat(cs.paddingBottom) || 0);
+      probe.remove();
+      const shell = document.getElementById('app-shell');
+      const sh = shell ? Math.round(shell.getBoundingClientRect().height) : 0;
+      const vv = window.visualViewport ? Math.round(window.visualViewport.height) : 0;
+      return `視窗 ${window.innerWidth}×${window.innerHeight} · 螢幕 ${screen.width}×${screen.height} · sh:${sh} vv:${vv} st:${st} sb:${sb}`;
+    } catch (_) {
+      return '';
+    }
+  }
 
   // ─── 主題外觀同步（含 iOS 狀態列 theme-color） ───
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
@@ -3888,6 +3867,7 @@ Strict style rules:
           <div class="version-meta">
             <div>TransitTrip PWA · ${APP_VERSION}</div>
             <div>版本更新時間：${APP_BUILD_TIME}</div>
+            <div style="font-size:10.5px;opacity:0.65;margin-top:2px;">${escapeHtml(readViewportMetricsText())}</div>
           </div>
           <button type="button" class="version-check-btn" id="btn-check-update">檢查更新</button>
         </footer>
