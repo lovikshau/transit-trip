@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.9';
-  const APP_BUILD_TIME = '2026/11/28 15:35';
+  const APP_VERSION = 'v1.10';
+  const APP_BUILD_TIME = '2026/11/28 15:50';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -237,147 +237,138 @@
 
   function buildWashiFlagSvg(country) {
     const code = resolveCountryCode(country);
-    const W = '#FAF5EA'; // 和紙奶白
-    const R = '#BE5449'; // 莫蘭迪茜紅
-    const B = '#3E5870'; // 霧紺藍
-    const S = '#547B96'; // 淺海藍
-    const G = '#4E7458'; // 苔蘚和綠
-    const T = '#3C736B'; // 鼠尾草青
-    const Y = '#D6AF56'; // 暖金芥末
-    const O = '#C97B4B'; // 陶土橘
-    const K = '#2C2A27'; // 炭墨
+    // 低飽和度日韓系療癒莫蘭迪扁平 2D 色彩（3:2 標準國旗比例 96x64）
+    const W = '#FAF5EA'; // 柔和奶油白
+    const R = '#BE5C52'; // 低飽和茜紅
+    const B = '#445E75'; // 低飽和霧紺藍
+    const S = '#5D8199'; // 低飽和粉藍
+    const G = '#567A5F'; // 低飽和鼠尾草綠
+    const T = '#497A72'; // 低飽和青綠
+    const Y = '#D6B463'; // 低飽和暖芥末
+    const O = '#CC8456'; // 低飽和陶土橘
+    const K = '#383532'; // 低飽和暖炭灰
 
     let art = '';
     switch (code) {
       case 'JP':
-        art = `<rect width="64" height="64" fill="${W}"/><circle cx="32" cy="32" r="14.5" fill="${R}"/>`;
+        art = `<rect width="96" height="64" fill="${W}"/><circle cx="48" cy="32" r="17.5" fill="${R}"/>`;
         break;
       case 'TW':
-        art = `<rect width="64" height="64" fill="${R}"/><rect width="32" height="32" fill="${B}"/><circle cx="16" cy="16" r="5.5" fill="${W}"/><g stroke="${W}" stroke-width="1.6" stroke-linecap="round"><line x1="16" y1="6.5" x2="16" y2="9"/><line x1="16" y1="23" x2="16" y2="25.5"/><line x1="6.5" y1="16" x2="9" y2="16"/><line x1="23" y1="16" x2="25.5" y2="16"/><line x1="9.3" y1="9.3" x2="11.1" y2="11.1"/><line x1="20.9" y1="20.9" x2="22.7" y2="22.7"/><line x1="22.7" y1="9.3" x2="20.9" y2="11.1"/><line x1="11.1" y1="20.9" x2="9.3" y2="22.7"/></g>`;
+        art = `<rect width="96" height="64" fill="${R}"/><rect width="48" height="32" fill="${B}"/><circle cx="24" cy="16" r="6" fill="${W}"/><g stroke="${W}" stroke-width="1.8" stroke-linecap="round"><line x1="24" y1="5.5" x2="24" y2="8.5"/><line x1="24" y1="23.5" x2="24" y2="26.5"/><line x1="13.5" y1="16" x2="16.5" y2="16"/><line x1="31.5" y1="16" x2="34.5" y2="16"/><line x1="16.6" y1="8.6" x2="18.7" y2="10.7"/><line x1="29.3" y1="21.3" x2="31.4" y2="23.4"/><line x1="31.4" y1="8.6" x2="29.3" y2="10.7"/><line x1="18.7" y1="21.3" x2="16.6" y2="23.4"/></g>`;
         break;
       case 'KR':
-        art = `<rect width="64" height="64" fill="${W}"/><circle cx="32" cy="32" r="12.5" fill="${B}"/><path d="M19.5 32a12.5 12.5 0 0 1 25 0a6.25 6.25 0 0 1-12.5 0a6.25 6.25 0 0 0-12.5 0z" fill="${R}"/><g stroke="${K}" stroke-width="2.2" stroke-linecap="round"><line x1="11" y1="18" x2="18" y2="11"/><line x1="14" y1="21" x2="21" y2="14"/><line x1="46" y1="11" x2="53" y2="18"/><line x1="43" y1="14" x2="50" y2="21"/><line x1="11" y1="46" x2="18" y2="53"/><line x1="14" y1="43" x2="21" y2="50"/><line x1="46" y1="53" x2="53" y2="46"/><line x1="43" y1="50" x2="50" y2="43"/></g>`;
+        art = `<rect width="96" height="64" fill="${W}"/><circle cx="48" cy="32" r="14.5" fill="${B}"/><path d="M33.5 32a14.5 14.5 0 0 1 29 0a7.25 7.25 0 0 1-14.5 0a7.25 7.25 0 0 0-14.5 0z" fill="${R}"/><g stroke="${K}" stroke-width="2.4" stroke-linecap="round"><line x1="19" y1="20" x2="27" y2="12"/><line x1="22.5" y1="23.5" x2="30.5" y2="15.5"/><line x1="69" y1="12" x2="77" y2="20"/><line x1="65.5" y1="15.5" x2="73.5" y2="23.5"/><line x1="19" y1="44" x2="27" y2="52"/><line x1="22.5" y1="40.5" x2="30.5" y2="48.5"/><line x1="69" y1="52" x2="77" y2="44"/><line x1="65.5" y1="48.5" x2="73.5" y2="40.5"/></g>`;
         break;
       case 'TH':
-        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="11" fill="${R}"/><rect y="53" width="64" height="11" fill="${R}"/><rect y="21" width="64" height="22" fill="${B}"/>`;
+        art = `<rect width="96" height="64" fill="${W}"/><rect y="0" width="96" height="10.5" fill="${R}"/><rect y="53.5" width="96" height="10.5" fill="${R}"/><rect y="21" width="96" height="22" fill="${B}"/>`;
         break;
       case 'VN':
-        art = `<rect width="64" height="64" fill="${R}"/><polygon points="32,16 36,28 48,28 38.5,35 42,47 32,39.5 22,47 25.5,35 16,28 28,28" fill="${Y}"/>`;
+        art = `<rect width="96" height="64" fill="${R}"/><polygon points="48,14 52.8,28 67.5,28 55.6,36.5 60,50 48,41.6 36,50 40.4,36.5 28.5,28 43.2,28" fill="${Y}"/>`;
         break;
       case 'SG':
-        art = `<rect width="64" height="32" fill="${R}"/><rect y="32" width="64" height="32" fill="${W}"/><circle cx="19" cy="16" r="8" fill="${W}"/><circle cx="22.5" cy="16" r="7" fill="${R}"/><circle cx="27" cy="12" r="1.5" fill="${W}"/><circle cx="31" cy="15" r="1.5" fill="${W}"/><circle cx="29.5" cy="20" r="1.5" fill="${W}"/><circle cx="24.5" cy="20" r="1.5" fill="${W}"/><circle cx="23" cy="15" r="1.5" fill="${W}"/>`;
+        art = `<rect width="96" height="32" fill="${R}"/><rect y="32" width="96" height="32" fill="${W}"/><circle cx="22" cy="16" r="9" fill="${W}"/><circle cx="26" cy="16" r="7.8" fill="${R}"/><circle cx="32" cy="11.5" r="1.7" fill="${W}"/><circle cx="36.5" cy="15" r="1.7" fill="${W}"/><circle cx="34.8" cy="20.5" r="1.7" fill="${W}"/><circle cx="29.2" cy="20.5" r="1.7" fill="${W}"/><circle cx="27.5" cy="15" r="1.7" fill="${W}"/>`;
         break;
       case 'HK':
-        art = `<rect width="64" height="64" fill="${R}"/><g fill="${W}" transform="translate(32,32)"><ellipse cy="-10" rx="4.2" ry="8"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(72)"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(144)"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(216)"/><ellipse cy="-10" rx="4.2" ry="8" transform="rotate(288)"/><circle r="3" fill="${R}"/></g>`;
+        art = `<rect width="96" height="64" fill="${R}"/><g fill="${W}" transform="translate(48,32)"><ellipse cy="-11" rx="4.6" ry="8.8"/><ellipse cy="-11" rx="4.6" ry="8.8" transform="rotate(72)"/><ellipse cy="-11" rx="4.6" ry="8.8" transform="rotate(144)"/><ellipse cy="-11" rx="4.6" ry="8.8" transform="rotate(216)"/><ellipse cy="-11" rx="4.6" ry="8.8" transform="rotate(288)"/><circle r="3.2" fill="${R}"/></g>`;
         break;
       case 'MO':
-        art = `<rect width="64" height="64" fill="${T}"/><path d="M18 42c6 4 22 4 28 0c-3-8-10-12-14-18c-4 6-11 10-14 18z" fill="${W}"/><circle cx="32" cy="15" r="2.8" fill="${Y}"/><circle cx="22" cy="20" r="1.8" fill="${Y}"/><circle cx="42" cy="20" r="1.8" fill="${Y}"/>`;
+        art = `<rect width="96" height="64" fill="${T}"/><path d="M31 44c8 4.5 26 4.5 34 0c-3.5-9-11.5-13.5-17-20c-5.5 6.5-13.5 11-17 20z" fill="${W}"/><circle cx="48" cy="14.5" r="3" fill="${Y}"/><circle cx="37" cy="19.5" r="2" fill="${Y}"/><circle cx="59" cy="19.5" r="2" fill="${Y}"/>`;
         break;
       case 'CN':
-        art = `<rect width="64" height="64" fill="${R}"/><polygon points="18,13 20.3,20 27.5,20 21.7,24.2 23.9,31 18,26.8 12.1,31 14.3,24.2 8.5,20 15.7,20" fill="${Y}"/><circle cx="32" cy="12" r="2" fill="${Y}"/><circle cx="36" cy="18" r="2" fill="${Y}"/><circle cx="35" cy="25" r="2" fill="${Y}"/><circle cx="30" cy="30" r="2" fill="${Y}"/>`;
+        art = `<rect width="96" height="64" fill="${R}"/><polygon points="20,12 22.8,20 31,20 24.4,24.8 26.8,32.5 20,27.8 13.2,32.5 15.6,24.8 9,20 17.2,20" fill="${Y}"/><circle cx="36" cy="10.5" r="2.2" fill="${Y}"/><circle cx="41" cy="17" r="2.2" fill="${Y}"/><circle cx="40.5" cy="25" r="2.2" fill="${Y}"/><circle cx="35" cy="31" r="2.2" fill="${Y}"/>`;
         break;
       case 'US':
-        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="9" fill="${R}"/><rect y="18" width="64" height="9" fill="${R}"/><rect y="36" width="64" height="9" fill="${R}"/><rect y="54" width="64" height="10" fill="${R}"/><rect width="32" height="32" fill="${B}"/><g fill="${W}"><circle cx="8" cy="8" r="1.8"/><circle cx="16" cy="8" r="1.8"/><circle cx="24" cy="8" r="1.8"/><circle cx="12" cy="16" r="1.8"/><circle cx="20" cy="16" r="1.8"/><circle cx="8" cy="24" r="1.8"/><circle cx="16" cy="24" r="1.8"/><circle cx="24" cy="24" r="1.8"/></g>`;
+        art = `<rect width="96" height="64" fill="${W}"/><rect y="0" width="96" height="8" fill="${R}"/><rect y="16" width="96" height="8" fill="${R}"/><rect y="32" width="96" height="8" fill="${R}"/><rect y="48" width="96" height="8" fill="${R}"/><rect y="60" width="96" height="4" fill="${R}"/><rect width="42" height="34" fill="${B}"/><g fill="${W}"><circle cx="9" cy="8" r="1.9"/><circle cx="18" cy="8" r="1.9"/><circle cx="27" cy="8" r="1.9"/><circle cx="35" cy="8" r="1.9"/><circle cx="13.5" cy="17" r="1.9"/><circle cx="22.5" cy="17" r="1.9"/><circle cx="31.5" cy="17" r="1.9"/><circle cx="9" cy="26" r="1.9"/><circle cx="18" cy="26" r="1.9"/><circle cx="27" cy="26" r="1.9"/><circle cx="35" cy="26" r="1.9"/></g>`;
         break;
       case 'CA':
-        art = `<rect width="64" height="64" fill="${W}"/><rect width="16" height="64" fill="${R}"/><rect x="48" width="16" height="64" fill="${R}"/><path d="M32 16l3.5 9l7-2.5l-2.5 7.5l5.5 3l-9.5 4l1 5h-6l1-5l-9.5-4l5.5-3l-2.5-7.5l7 2.5z" fill="${R}"/>`;
+        art = `<rect width="96" height="64" fill="${W}"/><rect width="24" height="64" fill="${R}"/><rect x="72" width="24" height="64" fill="${R}"/><path d="M48 15l4 10l8-3l-3 8.5l6.5 3.2l-11 4.5l1.2 5.8h-7.4l1.2-5.8l-11-4.5l6.5-3.2l-3-8.5l8 3z" fill="${R}"/>`;
         break;
       case 'GB':
-        art = `<rect width="64" height="64" fill="${B}"/><path d="M0 0L64 64M64 0L0 64" stroke="${W}" stroke-width="11"/><path d="M0 0L64 64M64 0L0 64" stroke="${R}" stroke-width="5"/><path d="M32 0V64M0 32H64" stroke="${W}" stroke-width="14"/><path d="M32 0V64M0 32H64" stroke="${R}" stroke-width="8"/>`;
+        art = `<rect width="96" height="64" fill="${B}"/><path d="M0 0L96 64M96 0L0 64" stroke="${W}" stroke-width="12"/><path d="M0 0L96 64M96 0L0 64" stroke="${R}" stroke-width="5.5"/><path d="M48 0V64M0 32H96" stroke="${W}" stroke-width="15"/><path d="M48 0V64M0 32H96" stroke="${R}" stroke-width="8.5"/>`;
         break;
       case 'FR':
-        art = `<rect width="21.5" height="64" fill="${B}"/><rect x="21.5" width="21" height="64" fill="${W}"/><rect x="42.5" width="21.5" height="64" fill="${R}"/>`;
+        art = `<rect width="32" height="64" fill="${B}"/><rect x="32" width="32" height="64" fill="${W}"/><rect x="64" width="32" height="64" fill="${R}"/>`;
         break;
       case 'IT':
-        art = `<rect width="21.5" height="64" fill="${G}"/><rect x="21.5" width="21" height="64" fill="${W}"/><rect x="42.5" width="21.5" height="64" fill="${R}"/>`;
+        art = `<rect width="32" height="64" fill="${G}"/><rect x="32" width="32" height="64" fill="${W}"/><rect x="64" width="32" height="64" fill="${R}"/>`;
         break;
       case 'DE':
-        art = `<rect width="64" height="21.5" fill="${K}"/><rect y="21.5" width="64" height="21" fill="${R}"/><rect y="42.5" width="64" height="21.5" fill="${Y}"/>`;
+        art = `<rect width="96" height="21.5" fill="${K}"/><rect y="21.5" width="96" height="21" fill="${R}"/><rect y="42.5" width="96" height="21.5" fill="${Y}"/>`;
         break;
       case 'CH':
-        art = `<rect width="64" height="64" fill="${R}"/><rect x="26" y="14" width="12" height="36" rx="2" fill="${W}"/><rect x="14" y="26" width="36" height="12" rx="2" fill="${W}"/>`;
+        art = `<rect width="96" height="64" fill="${R}"/><rect x="42" y="14" width="12" height="36" rx="2.5" fill="${W}"/><rect x="30" y="26" width="36" height="12" rx="2.5" fill="${W}"/>`;
         break;
       case 'ES':
-        art = `<rect width="64" height="16" fill="${R}"/><rect y="16" width="64" height="32" fill="${Y}"/><rect y="48" width="64" height="16" fill="${R}"/><rect x="17" y="24" width="10" height="14" rx="4" fill="${R}" opacity="0.85"/>`;
+        art = `<rect width="96" height="16" fill="${R}"/><rect y="16" width="96" height="32" fill="${Y}"/><rect y="48" width="96" height="16" fill="${R}"/><rect x="24" y="24" width="11" height="15" rx="4.5" fill="${R}" opacity="0.88"/>`;
         break;
       case 'NL':
-        art = `<rect width="64" height="21.5" fill="${R}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${B}"/>`;
+        art = `<rect width="96" height="21.5" fill="${R}"/><rect y="21.5" width="96" height="21" fill="${W}"/><rect y="42.5" width="96" height="21.5" fill="${B}"/>`;
         break;
       case 'AT':
-        art = `<rect width="64" height="21.5" fill="${R}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${R}"/>`;
+        art = `<rect width="96" height="21.5" fill="${R}"/><rect y="21.5" width="96" height="21" fill="${W}"/><rect y="42.5" width="96" height="21.5" fill="${R}"/>`;
         break;
       case 'CZ':
-        art = `<rect width="64" height="32" fill="${W}"/><rect y="32" width="64" height="32" fill="${R}"/><polygon points="0,0 32,32 0,64" fill="${B}"/>`;
+        art = `<rect width="96" height="32" fill="${W}"/><rect y="32" width="96" height="32" fill="${R}"/><polygon points="0,0 44,32 0,64" fill="${B}"/>`;
         break;
       case 'FI':
-        art = `<rect width="64" height="64" fill="${W}"/><rect x="18" width="12" height="64" fill="${B}"/><rect y="26" width="64" height="12" fill="${B}"/>`;
+        art = `<rect width="96" height="64" fill="${W}"/><rect x="26" width="13" height="64" fill="${B}"/><rect y="25.5" width="96" height="13" fill="${B}"/>`;
         break;
       case 'IS':
-        art = `<rect width="64" height="64" fill="${B}"/><rect x="16" width="16" height="64" fill="${W}"/><rect y="24" width="64" height="16" fill="${W}"/><rect x="20" width="8" height="64" fill="${R}"/><rect y="28" width="64" height="8" fill="${R}"/>`;
+        art = `<rect width="96" height="64" fill="${B}"/><rect x="24" width="17" height="64" fill="${W}"/><rect y="23.5" width="96" height="17" fill="${W}"/><rect x="28.5" width="8" height="64" fill="${R}"/><rect y="28" width="96" height="8" fill="${R}"/>`;
         break;
       case 'NO':
-        art = `<rect width="64" height="64" fill="${R}"/><rect x="16" width="16" height="64" fill="${W}"/><rect y="24" width="64" height="16" fill="${W}"/><rect x="20" width="8" height="64" fill="${B}"/><rect y="28" width="64" height="8" fill="${B}"/>`;
+        art = `<rect width="96" height="64" fill="${R}"/><rect x="24" width="17" height="64" fill="${W}"/><rect y="23.5" width="96" height="17" fill="${W}"/><rect x="28.5" width="8" height="64" fill="${B}"/><rect y="28" width="96" height="8" fill="${B}"/>`;
         break;
       case 'SE':
-        art = `<rect width="64" height="64" fill="${S}"/><rect x="18" width="11" height="64" fill="${Y}"/><rect y="26.5" width="64" height="11" fill="${Y}"/>`;
+        art = `<rect width="96" height="64" fill="${S}"/><rect x="26" width="12" height="64" fill="${Y}"/><rect y="26" width="96" height="12" fill="${Y}"/>`;
         break;
       case 'DK':
-        art = `<rect width="64" height="64" fill="${R}"/><rect x="18" width="10" height="64" fill="${W}"/><rect y="27" width="64" height="10" fill="${W}"/>`;
+        art = `<rect width="96" height="64" fill="${R}"/><rect x="26" width="11" height="64" fill="${W}"/><rect y="26.5" width="96" height="11" fill="${W}"/>`;
         break;
       case 'AU':
-        art = `<rect width="64" height="64" fill="${B}"/><path d="M0 0L28 28M28 0L0 28" stroke="${W}" stroke-width="5"/><path d="M14 0V28M0 14H28" stroke="${W}" stroke-width="7"/><path d="M14 0V28M0 14H28" stroke="${R}" stroke-width="3.5"/><circle cx="15" cy="46" r="4.5" fill="${W}"/><circle cx="48" cy="20" r="2.8" fill="${W}"/><circle cx="42" cy="34" r="2.6" fill="${W}"/><circle cx="53" cy="36" r="2.4" fill="${W}"/><circle cx="46" cy="49" r="3" fill="${W}"/>`;
+        art = `<rect width="96" height="64" fill="${B}"/><path d="M0 0L42 28M42 0L0 28" stroke="${W}" stroke-width="5"/><path d="M21 0V28M0 14H42" stroke="${W}" stroke-width="7.5"/><path d="M21 0V28M0 14H42" stroke="${R}" stroke-width="3.8"/><circle cx="21" cy="46" r="5" fill="${W}"/><circle cx="72" cy="17" r="3" fill="${W}"/><circle cx="62" cy="32" r="2.8" fill="${W}"/><circle cx="80" cy="30" r="2.6" fill="${W}"/><circle cx="71" cy="48" r="3.4" fill="${W}"/>`;
         break;
       case 'NZ':
-        art = `<rect width="64" height="64" fill="${B}"/><path d="M0 0L28 28M28 0L0 28" stroke="${W}" stroke-width="5"/><path d="M14 0V28M0 14H28" stroke="${W}" stroke-width="7"/><path d="M14 0V28M0 14H28" stroke="${R}" stroke-width="3.5"/><circle cx="48" cy="18" r="3" fill="${R}" stroke="${W}" stroke-width="1.3"/><circle cx="41" cy="32" r="2.8" fill="${R}" stroke="${W}" stroke-width="1.3"/><circle cx="54" cy="31" r="2.6" fill="${R}" stroke="${W}" stroke-width="1.3"/><circle cx="47" cy="48" r="3.2" fill="${R}" stroke="${W}" stroke-width="1.3"/>`;
+        art = `<rect width="96" height="64" fill="${B}"/><path d="M0 0L42 28M42 0L0 28" stroke="${W}" stroke-width="5"/><path d="M21 0V28M0 14H42" stroke="${W}" stroke-width="7.5"/><path d="M21 0V28M0 14H42" stroke="${R}" stroke-width="3.8"/><circle cx="72" cy="16" r="3.2" fill="${R}" stroke="${W}" stroke-width="1.4"/><circle cx="62" cy="31" r="2.8" fill="${R}" stroke="${W}" stroke-width="1.4"/><circle cx="81" cy="29" r="2.8" fill="${R}" stroke="${W}" stroke-width="1.4"/><circle cx="71" cy="48" r="3.4" fill="${R}" stroke="${W}" stroke-width="1.4"/>`;
         break;
       case 'MY':
-        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="9" fill="${R}"/><rect y="18" width="64" height="9" fill="${R}"/><rect y="36" width="64" height="9" fill="${R}"/><rect y="54" width="64" height="10" fill="${R}"/><rect width="34" height="32" fill="${B}"/><circle cx="15" cy="16" r="7.5" fill="${Y}"/><circle cx="18" cy="16" r="6.2" fill="${B}"/><circle cx="24" cy="16" r="3.2" fill="${Y}"/>`;
+        art = `<rect width="96" height="64" fill="${W}"/><rect y="0" width="96" height="8" fill="${R}"/><rect y="16" width="96" height="8" fill="${R}"/><rect y="32" width="96" height="8" fill="${R}"/><rect y="48" width="96" height="8" fill="${R}"/><rect width="46" height="34" fill="${B}"/><circle cx="19" cy="17" r="8.5" fill="${Y}"/><circle cx="22.5" cy="17" r="7" fill="${B}"/><circle cx="30" cy="17" r="3.8" fill="${Y}"/>`;
         break;
       case 'ID':
-        art = `<rect width="64" height="32" fill="${R}"/><rect y="32" width="64" height="32" fill="${W}"/>`;
+        art = `<rect width="96" height="32" fill="${R}"/><rect y="32" width="96" height="32" fill="${W}"/>`;
         break;
       case 'PH':
-        art = `<rect width="64" height="32" fill="${B}"/><rect y="32" width="64" height="32" fill="${R}"/><polygon points="0,0 32,32 0,64" fill="${W}"/><circle cx="12" cy="32" r="5.5" fill="${Y}"/>`;
+        art = `<rect width="96" height="32" fill="${B}"/><rect y="32" width="96" height="32" fill="${R}"/><polygon points="0,0 44,32 0,64" fill="${W}"/><circle cx="16" cy="32" r="6" fill="${Y}"/>`;
         break;
       case 'TR':
-        art = `<rect width="64" height="64" fill="${R}"/><circle cx="28" cy="32" r="12" fill="${W}"/><circle cx="32" cy="32" r="9.6" fill="${R}"/><polygon points="44,26 45.7,30.5 50.5,30.5 46.6,33.3 48,38 44,35.2 40,38 41.4,33.3 37.5,30.5 42.3,30.5" fill="${W}"/>`;
+        art = `<rect width="96" height="64" fill="${R}"/><circle cx="40" cy="32" r="13.5" fill="${W}"/><circle cx="44.5" cy="32" r="10.8" fill="${R}"/><polygon points="61,25 63,30.2 68.5,30.2 64,33.5 65.6,38.8 61,35.6 56.4,38.8 58,33.5 53.5,30.2 59,30.2" fill="${W}"/>`;
         break;
       case 'PT':
-        art = `<rect width="26" height="64" fill="${G}"/><rect x="26" width="38" height="64" fill="${R}"/><circle cx="26" cy="32" r="9.5" fill="${Y}"/><circle cx="26" cy="32" r="5.5" fill="${R}" stroke="${W}" stroke-width="1.6"/>`;
+        art = `<rect width="38" height="64" fill="${G}"/><rect x="38" width="58" height="64" fill="${R}"/><circle cx="38" cy="32" r="11" fill="${Y}"/><circle cx="38" cy="32" r="6.5" fill="${R}" stroke="${W}" stroke-width="1.8"/>`;
         break;
       case 'GR':
-        art = `<rect width="64" height="64" fill="${W}"/><rect y="0" width="64" height="9" fill="${S}"/><rect y="18" width="64" height="9" fill="${S}"/><rect y="36" width="64" height="9" fill="${S}"/><rect y="54" width="64" height="10" fill="${S}"/><rect width="28" height="28" fill="${S}"/><rect x="11" width="6" height="28" fill="${W}"/><rect y="11" width="28" height="6" fill="${W}"/>`;
+        art = `<rect width="96" height="64" fill="${W}"/><rect y="0" width="96" height="8" fill="${S}"/><rect y="16" width="96" height="8" fill="${S}"/><rect y="32" width="96" height="8" fill="${S}"/><rect y="48" width="96" height="8" fill="${S}"/><rect width="36" height="34" fill="${S}"/><rect x="14.5" width="7" height="34" fill="${W}"/><rect y="13.5" width="36" height="7" fill="${W}"/>`;
         break;
       case 'IN':
-        art = `<rect width="64" height="21.5" fill="${O}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${G}"/><circle cx="32" cy="32" r="6.5" fill="none" stroke="${B}" stroke-width="2"/><circle cx="32" cy="32" r="2" fill="${B}"/>`;
+        art = `<rect width="96" height="21.5" fill="${O}"/><rect y="21.5" width="96" height="21" fill="${W}"/><rect y="42.5" width="96" height="21.5" fill="${G}"/><circle cx="48" cy="32" r="7" fill="none" stroke="${B}" stroke-width="2.2"/><circle cx="48" cy="32" r="2.2" fill="${B}"/>`;
         break;
       case 'MX':
-        art = `<rect width="21.5" height="64" fill="${G}"/><rect x="21.5" width="21" height="64" fill="${W}"/><rect x="42.5" width="21.5" height="64" fill="${R}"/><circle cx="32" cy="32" r="5" fill="${Y}"/>`;
+        art = `<rect width="32" height="64" fill="${G}"/><rect x="32" width="32" height="64" fill="${W}"/><rect x="64" width="32" height="64" fill="${R}"/><circle cx="48" cy="32" r="6" fill="${Y}"/>`;
         break;
       case 'BR':
-        art = `<rect width="64" height="64" fill="${G}"/><polygon points="32,10 56,32 32,54 8,32" fill="${Y}"/><circle cx="32" cy="32" r="10.5" fill="${B}"/><path d="M22 30q10 5 20 2" fill="none" stroke="${W}" stroke-width="2.2" stroke-linecap="round"/>`;
+        art = `<rect width="96" height="64" fill="${G}"/><polygon points="48,8 84,32 48,56 12,32" fill="${Y}"/><circle cx="48" cy="32" r="12" fill="${B}"/><path d="M36.5 30q11.5 5 23 2" fill="none" stroke="${W}" stroke-width="2.5" stroke-linecap="round"/>`;
         break;
       case 'EG':
-        art = `<rect width="64" height="21.5" fill="${R}"/><rect y="21.5" width="64" height="21" fill="${W}"/><rect y="42.5" width="64" height="21.5" fill="${K}"/><polygon points="32,25 36,37 28,37" fill="${Y}"/>`;
+        art = `<rect width="96" height="21.5" fill="${R}"/><rect y="21.5" width="96" height="21" fill="${W}"/><rect y="42.5" width="96" height="21.5" fill="${K}"/><polygon points="48,24 53,38 43,38" fill="${Y}"/>`;
         break;
       default: {
         const label = (country || '').trim().slice(0, 2) || '旅';
-        art = `<rect width="64" height="64" fill="${W}"/><circle cx="32" cy="32" r="22" fill="none" stroke="${B}" stroke-width="2.2" stroke-dasharray="4 3"/><text x="32" y="37" text-anchor="middle" font-size="16" font-weight="700" fill="${B}" font-family="-apple-system,sans-serif">${escapeHtml(label)}</text>`;
+        art = `<rect width="96" height="64" fill="${W}"/><circle cx="48" cy="32" r="22" fill="none" stroke="${B}" stroke-width="2.2" stroke-dasharray="4 3"/><text x="48" y="37.5" text-anchor="middle" font-size="16" font-weight="700" fill="${B}" font-family="-apple-system,sans-serif">${escapeHtml(label)}</text>`;
       }
     }
 
-    // 加上細緻和紙手繪畫框與柔和光暈，讓每面國旗都呈現一致的插畫質感
-    return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(country || '旅程')} 國旗插畫">
-      ${art}
-      <rect x="0" y="0" width="64" height="64" fill="url(#washi-glow)" opacity="0.2"/>
-      <rect x="2" y="2" width="60" height="60" rx="10" fill="none" stroke="#1E1D1B" stroke-opacity="0.12" stroke-width="1.6"/>
-      <defs>
-        <linearGradient id="washi-glow" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#FFFDF8"/>
-          <stop offset="100%" stop-color="#D8CEBC"/>
-        </linearGradient>
-      </defs>
-    </svg>`;
+    // 純扁平 2D 日韓療癒風（無漸層、無 3D 立體與寫實陰影），3:2 標準國旗比例
+    return `<svg viewBox="0 0 96 64" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(country || '旅程')} 國旗插畫">${art}</svg>`;
   }
 
   function sanitizeSvgMarkup(rawSvg) {
@@ -398,7 +389,8 @@
         }
       });
     });
-    if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 64 64');
+    if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 96 64');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
     svg.removeAttribute('width');
     svg.removeAttribute('height');
     return svg.outerHTML;
@@ -542,8 +534,18 @@
     if (!apiKey) throw new Error('請先至「個人」頁設定你的 Gemini API Key');
 
     const key = normalizeCountryKey(cleanCountry);
-    const imgPrompt = `Create a charming square hand-drawn Japanese picture-book gouache & washi-paper illustrated flag icon for the country "${cleanCountry}". Use soft muted Morandi colors that harmonize with warm cream washi paper (#F5F1E8). Clean minimal flat illustration filling the entire square frame, no text, no watermark, no border frame.`;
-    const svgPrompt = `Draw a minimal, charming Japanese washi-paper illustrated flag for the country "${cleanCountry}" as a single clean <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">...</svg>. Use soft muted low-saturation Morandi tones harmonized with #F5F1E8 cream paper, slightly playful hand-crafted geometric feel, filling the full 64x64 square. Output ONLY raw SVG markup with no markdown fences or text.`;
+    const imgPrompt = `Create a horizontal 3:2 standard national flag illustration for "${cleanCountry}".
+Strict style rules:
+1. Use low-saturation muted Morandi pastel colors that harmonize with warm cream paper (#FAF5EA).
+2. Japanese & Korean cozy healing-style flat 2D vector art (日韓系療癒風扁平2D向量) with clean, gentle geometric shapes.
+3. Strictly flat 2D finish: NO 3D effects, NO realistic shadows, NO fabric ripples or waving folds, NO embossing, NO lighting gradients or glossy highlights.
+4. Standard horizontal 3:2 flag proportion filling the entire canvas edge-to-edge, no flagpole, no outer margin or frame, no text, no watermark.`;
+    const svgPrompt = `Draw the national flag of "${cleanCountry}" as a single clean <svg viewBox="0 0 96 64" xmlns="http://www.w3.org/2000/svg">...</svg> in standard horizontal 3:2 flag proportion.
+Strict style rules:
+1. Low-saturation muted Morandi pastel palette harmonized with #FAF5EA cream (e.g., muted red #BE5C52, slate blue #445E75, soft sage #567A5F, warm ochre #D6B463, soft charcoal #383532).
+2. Japanese & Korean cozy healing-style flat 2D vector illustration with crisp, minimal shapes.
+3. Strictly flat 2D: NO 3D effects, NO drop shadows, NO gradients, NO fabric waves, NO photorealistic shading.
+4. Fill the entire 96x64 3:2 rectangle cleanly with no border margin or text. Output ONLY raw <svg>...</svg> markup with no markdown fences or explanation.`;
 
     const AI_STUDIO_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
     const VERTEX_EXPRESS_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
@@ -596,7 +598,7 @@
             const imgPart = parts.find((p) => p.inlineData && p.inlineData.data);
             if (imgPart) {
               const mime = imgPart.inlineData.mimeType || 'image/png';
-              const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 160, 160, 0.84);
+              const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 240, 160, 0.84);
               if (!state.countryFlags) state.countryFlags = {};
               state.countryFlags[key] = { type: 'image', data: compressed, model: modelId, updatedAt: new Date().toISOString() };
               saveState();
@@ -1503,12 +1505,12 @@
         </div>
 
         <div class="flag-preview-row">
-          <div class="trip-flag-box" style="width:44px;height:44px;">
+          <div class="trip-flag-box">
             <div class="trip-flag-inner" id="f-flag-preview">${getCountryFlagHtml(isEdit ? existingTrip.country : '')}</div>
           </div>
           <div class="flag-preview-meta">
-            <span style="font-size:13px;font-weight:600;">插畫國旗預覽</span>
-            <span class="caption" id="f-flag-hint">${hasAiKey ? '已連結 Gemini Key，可一鍵生成 AI 插畫國旗' : '內建和紙插畫國旗（個人頁填 Gemini Key 可由 AI 生成）'}</span>
+            <span style="font-size:13px;font-weight:600;">插畫國旗預覽（3:2）</span>
+            <span class="caption" id="f-flag-hint">${hasAiKey ? '已連結 Gemini Key，可生成日韓療癒扁平風國旗' : '內建低飽和扁平國旗（個人頁設定 AI Key 可由 AI 生成）'}</span>
           </div>
           <button type="button" class="pill-action-btn primary" id="btn-ai-flag">${iconHtml('sparkles')}<span>AI 生成</span></button>
         </div>
@@ -3193,7 +3195,7 @@
           </div>
 
           <button type="button" class="settings-row-btn" id="btn-ai-key">
-            <span class="settings-row-left">${iconHtml('sparkles')}<span>AI 插畫國旗（Gemini Key）</span></span>
+            <span class="settings-row-left">${iconHtml('sparkles')}<span>AI 功能設定（Gemini Key）</span></span>
             <span class="api-key-row">
               <span class="api-badge ${hasAiKey ? 'active' : ''}">${hasAiKey ? '已設定' : '未設定'}</span>
               ${iconHtml('chevronRight', 'chevron')}
@@ -3329,7 +3331,7 @@
   function openAiKeyModal() {
     const currentKey = getGeminiApiKey();
     openModal({
-      title: 'AI 插畫國旗設定',
+      title: 'AI 功能設定',
       confirmText: '儲存',
       bodyHtml: `
         <div class="form-group">
@@ -3337,8 +3339,7 @@
           <input class="form-input" type="password" id="f-gemini-key" placeholder="貼上 AQ.... 或 AIza... 開頭的金鑰" value="${escapeHtml(currentKey)}" autocomplete="off" />
         </div>
         <div class="caption" style="line-height:1.6;">
-          設定你自己的免費 Google AI Studio（Gemini）API Key 後，在「新增／編輯行程」設定國家時，可透過 Gemini 即時生成專屬和紙水彩風格的插畫國旗並快取在本機。此金鑰<strong>不會</strong>上傳到 GitHub，也不會匯出到 JSON 備份檔。<br/>
-          未設定金鑰時，App 會自動使用內建的 35+ 國和紙插畫向量國旗。
+          設定你自己的 Google AI Studio（Gemini）API Key 後，即可啟用 App 內的各項 AI 輔助功能（例如生成日韓系低飽和扁平插畫風國旗，以及後續新增的智慧行程輔助等）。此金鑰<strong>僅保存在你的裝置本機</strong>，不會上傳到 GitHub，也不會匯出到 JSON 備份檔。
         </div>
         ${currentKey ? '<button type="button" class="pill-action-btn danger" id="btn-clear-ai-key">清除已儲存的金鑰</button>' : ''}
       `,
