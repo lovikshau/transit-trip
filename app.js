@@ -6,27 +6,27 @@
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.14';
-  const APP_BUILD_TIME = '2026/11/28 17:34';
+  const APP_VERSION = 'v1.15';
+  const APP_BUILD_TIME = '2026/11/28 18:12';
 
   const DEFAULT_PACKING_CATEGORIES = [
+    { name: '重要物品', icon: 'badgeCheck' },
     { name: '衣物', icon: 'shirt' },
-    { name: '缺一不可', icon: 'badgeCheck' },
     { name: '盥洗/清潔', icon: 'droplet' },
     { name: '化妝/保養', icon: 'sparkles' },
-    { name: '個人用品/其他', icon: 'userCircle' },
+    { name: '個人用品', icon: 'userCircle' },
     { name: '3C用品', icon: 'bolt' },
+    { name: '飛機用品', icon: 'airplane' },
+    { name: '其他', icon: 'tag' },
   ];
 
   const DEFAULT_PACKING_LOCATIONS = [
-    { name: '化妝包', icon: 'sparkles' },
-    { name: '旅行袋', icon: 'bag' },
-    { name: '隨身小包', icon: 'pouch' },
-    { name: '證件 / 文件', icon: 'fileText' },
-    { name: '3C / 充電袋', icon: 'bolt' },
+    { name: '隨身包', icon: 'pouch' },
+    { name: '行李袋', icon: 'bag' },
     { name: '盥洗包', icon: 'droplet' },
-    { name: '親子用品袋', icon: 'users' },
-    { name: '泳池 / 海邊袋', icon: 'waves' },
+    { name: '化妝包', icon: 'sparkles' },
+    { name: '證件/文件', icon: 'fileText' },
+    { name: '其他', icon: 'tag' },
   ];
 
   const DAY_PALETTE = [
@@ -773,43 +773,43 @@ Strict style rules:
 
   // ─── 內建預設 97 項完整出國行李清單範本 ───
   const DEFAULT_PACKING_TEMPLATE_ITEMS = [
-    // 衣物 (19)
-    ['內衣', '衣物', '旅行袋', false],
-    ['內褲', '衣物', '旅行袋', false],
-    ['正式服裝', '衣物', '旅行袋', false],
-    ['防水手套', '衣物', '旅行袋', false],
-    ['長袖', '衣物', '旅行袋', false],
-    ['保暖內層', '衣物', '旅行袋', false],
-    ['保暖襪', '衣物', '旅行袋', false],
-    ['厚外套', '衣物', '旅行袋', false],
-    ['室內拖鞋', '衣物', '旅行袋', false],
-    ['洋裝', '衣物', '旅行袋', false],
-    ['短袖', '衣物', '旅行袋', false],
-    ['滑雪外套', '衣物', '旅行袋', false],
-    ['滑雪褲', '衣物', '旅行袋', false],
-    ['睡衣', '衣物', '旅行袋', false],
-    ['裙子', '衣物', '旅行袋', false],
-    ['鞋子', '衣物', '旅行袋', false],
-    ['褲子', '衣物', '旅行袋', false],
-    ['薄外套', '衣物', '旅行袋', false],
-    ['襪子', '衣物', '旅行袋', false],
+    // 重要物品 (15)
+    ['不便險', '重要物品', '證件/文件', false],
+    ['台幣', '重要物品', '隨身包', false],
+    ['交通憑證', '重要物品', '證件/文件', false],
+    ['行程憑證', '重要物品', '證件/文件', false],
+    ['身分證', '重要物品', '證件/文件', false],
+    ['信用卡', '重要物品', '隨身包', false],
+    ['訂房憑證', '重要物品', '證件/文件', false],
+    ['旅平險', '重要物品', '證件/文件', true],
+    ['健保卡', '重要物品', '證件/文件', false],
+    ['國際駕照', '重要物品', '證件/文件', true],
+    ['票券', '重要物品', '證件/文件', false],
+    ['當地貨幣', '重要物品', '隨身包', true],
+    ['簽證', '重要物品', '證件/文件', true],
+    ['護照', '重要物品', '證件/文件', true],
+    ['鑰匙', '重要物品', '隨身包', false],
 
-    // 缺一不可 (15)
-    ['不便險', '缺一不可', '證件 / 文件', false],
-    ['台幣', '缺一不可', '隨身小包', false],
-    ['交通憑證', '缺一不可', '證件 / 文件', false],
-    ['行程憑證', '缺一不可', '證件 / 文件', false],
-    ['身分證', '缺一不可', '證件 / 文件', false],
-    ['信用卡', '缺一不可', '隨身小包', false],
-    ['訂房憑證', '缺一不可', '證件 / 文件', false],
-    ['旅平險', '缺一不可', '證件 / 文件', true],
-    ['健保卡', '缺一不可', '證件 / 文件', false],
-    ['國際駕照', '缺一不可', '證件 / 文件', true],
-    ['票券', '缺一不可', '證件 / 文件', false],
-    ['當地貨幣', '缺一不可', '隨身小包', true],
-    ['簽證', '缺一不可', '證件 / 文件', true],
-    ['護照', '缺一不可', '證件 / 文件', true],
-    ['鑰匙', '缺一不可', '隨身小包', false],
+    // 衣物 (19)
+    ['內衣', '衣物', '行李袋', false],
+    ['內褲', '衣物', '行李袋', false],
+    ['正式服裝', '衣物', '行李袋', false],
+    ['防水手套', '衣物', '行李袋', false],
+    ['長袖', '衣物', '行李袋', false],
+    ['保暖內層', '衣物', '行李袋', false],
+    ['保暖襪', '衣物', '行李袋', false],
+    ['厚外套', '衣物', '行李袋', false],
+    ['室內拖鞋', '衣物', '行李袋', false],
+    ['洋裝', '衣物', '行李袋', false],
+    ['短袖', '衣物', '行李袋', false],
+    ['滑雪外套', '衣物', '行李袋', false],
+    ['滑雪褲', '衣物', '行李袋', false],
+    ['睡衣', '衣物', '行李袋', false],
+    ['裙子', '衣物', '行李袋', false],
+    ['鞋子', '衣物', '行李袋', false],
+    ['褲子', '衣物', '行李袋', false],
+    ['薄外套', '衣物', '行李袋', false],
+    ['襪子', '衣物', '行李袋', false],
 
     // 盥洗/清潔 (16)
     ['毛巾', '盥洗/清潔', '盥洗包', false],
@@ -825,9 +825,9 @@ Strict style rules:
     ['浴巾', '盥洗/清潔', '盥洗包', false],
     ['棉花棒', '盥洗/清潔', '盥洗包', false],
     ['潤髮乳', '盥洗/清潔', '盥洗包', false],
-    ['衛生紙', '盥洗/清潔', '隨身小包', false],
+    ['衛生紙', '盥洗/清潔', '隨身包', false],
     ['衛生棉', '盥洗/清潔', '盥洗包', false],
-    ['濕紙巾', '盥洗/清潔', '隨身小包', false],
+    ['濕紙巾', '盥洗/清潔', '隨身包', false],
 
     // 化妝/保養 (18)
     ['口紅', '化妝/保養', '化妝包', false],
@@ -849,38 +849,38 @@ Strict style rules:
     ['護唇膏', '化妝/保養', '化妝包', false],
     ['體香膏', '化妝/保養', '化妝包', false],
 
-    // 個人用品/其他 (20)
-    ['口罩', '個人用品/其他', '隨身小包', false],
-    ['水瓶', '個人用品/其他', '隨身小包', false],
-    ['安全帽', '個人用品/其他', '旅行袋', false],
-    ['汙衣袋', '個人用品/其他', '旅行袋', false],
-    ['行李秤', '個人用品/其他', '旅行袋', true],
-    ['防蚊液', '個人用品/其他', '隨身小包', false],
-    ['雨具', '個人用品/其他', '隨身小包', false],
-    ['保健食品', '個人用品/其他', '隨身小包', false],
-    ['紙', '個人用品/其他', '隨身小包', false],
-    ['酒精', '個人用品/其他', '隨身小包', false],
-    ['乾洗手', '個人用品/其他', '隨身小包', false],
-    ['常備藥品', '個人用品/其他', '隨身小包', false],
-    ['雪鏡', '個人用品/其他', '旅行袋', false],
-    ['筆', '個人用品/其他', '隨身小包', false],
-    ['塑膠袋', '個人用品/其他', '旅行袋', false],
-    ['暖暖包', '個人用品/其他', '旅行袋', false],
-    ['飾品', '個人用品/其他', '化妝包', false],
-    ['隱形眼鏡', '個人用品/其他', '化妝包', false],
-    ['護唇膏', '個人用品/其他', '隨身小包', false],
-    ['OK繃', '個人用品/其他', '隨身小包', false],
+    // 個人用品 (20)
+    ['口罩', '個人用品', '隨身包', false],
+    ['水瓶', '個人用品', '隨身包', false],
+    ['安全帽', '個人用品', '行李袋', false],
+    ['汙衣袋', '個人用品', '行李袋', false],
+    ['行李秤', '個人用品', '行李袋', true],
+    ['防蚊液', '個人用品', '隨身包', false],
+    ['雨具', '個人用品', '隨身包', false],
+    ['保健食品', '個人用品', '隨身包', false],
+    ['紙', '個人用品', '隨身包', false],
+    ['酒精', '個人用品', '隨身包', false],
+    ['乾洗手', '個人用品', '隨身包', false],
+    ['常備藥品', '個人用品', '隨身包', false],
+    ['雪鏡', '個人用品', '行李袋', false],
+    ['筆', '個人用品', '隨身包', false],
+    ['塑膠袋', '個人用品', '行李袋', false],
+    ['暖暖包', '個人用品', '行李袋', false],
+    ['飾品', '個人用品', '化妝包', false],
+    ['隱形眼鏡', '個人用品', '化妝包', false],
+    ['護唇膏', '個人用品', '隨身包', false],
+    ['OK繃', '個人用品', '隨身包', false],
 
     // 3C用品 (9)
-    ['充電器', '3C用品', '3C / 充電袋', false],
-    ['耳機', '3C用品', '隨身小包', false],
-    ['行動電源', '3C用品', '3C / 充電袋', false],
-    ['延長線', '3C用品', '3C / 充電袋', false],
-    ['相機', '3C用品', '3C / 充電袋', false],
-    ['記憶卡', '3C用品', '3C / 充電袋', false],
-    ['轉接頭', '3C用品', '3C / 充電袋', true],
-    ['eSIM', '3C用品', '3C / 充電袋', true],
-    ['SIM卡', '3C用品', '3C / 充電袋', true],
+    ['充電器', '3C用品', '行李袋', false],
+    ['耳機', '3C用品', '隨身包', false],
+    ['行動電源', '3C用品', '隨身包', false],
+    ['延長線', '3C用品', '行李袋', false],
+    ['相機', '3C用品', '隨身包', false],
+    ['記憶卡', '3C用品', '隨身包', false],
+    ['轉接頭', '3C用品', '行李袋', true],
+    ['eSIM', '3C用品', '隨身包', true],
+    ['SIM卡', '3C用品', '隨身包', true],
   ];
 
   function createDefaultPackingItems() {
@@ -957,6 +957,7 @@ Strict style rules:
       packingCategories: DEFAULT_PACKING_CATEGORIES.map((c) => ({ ...c })),
       packingLocations: DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l })),
       defaultPackingTemplateSeeded: true,
+      packingTaxonomyV2Migrated: true,
       packingLists: [
         createDefaultPackingList('預設出國行李清單'),
       ],
@@ -970,8 +971,41 @@ Strict style rules:
     if (!Array.isArray(target.packingLocations) || target.packingLocations.length === 0) {
       target.packingLocations = DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l }));
     }
-    // 舊版升級到 v1.7 時自動補入完整 97 項預設行李清單（僅自動補入一次，不覆蓋既有清單）
     let migrated = false;
+
+    // 升級至 v1.15 新預設分類（8項）與新預設存放位置（6項），並保留使用者自訂項目與平滑對應舊項目
+    if (!target.packingTaxonomyV2Migrated) {
+      const legacyCatNames = new Set(['衣物', '缺一不可', '盥洗/清潔', '化妝/保養', '個人用品/其他', '3C用品']);
+      const legacyLocNames = new Set(['化妝包', '旅行袋', '隨身小包', '證件 / 文件', '3C / 充電袋', '盥洗包', '親子用品袋', '泳池 / 海邊袋']);
+      const customCats = (target.packingCategories || []).filter(
+        (c) => !legacyCatNames.has(c.name) && !DEFAULT_PACKING_CATEGORIES.some((d) => d.name === c.name)
+      );
+      const customLocs = (target.packingLocations || []).filter(
+        (l) => !legacyLocNames.has(l.name) && !DEFAULT_PACKING_LOCATIONS.some((d) => d.name === l.name)
+      );
+      target.packingCategories = [...DEFAULT_PACKING_CATEGORIES.map((c) => ({ ...c })), ...customCats];
+      target.packingLocations = [...DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l })), ...customLocs];
+
+      const catRenameMap = { '缺一不可': '重要物品', '個人用品/其他': '個人用品' };
+      const locRenameMap = {
+        '隨身小包': '隨身包',
+        '旅行袋': '行李袋',
+        '證件 / 文件': '證件/文件',
+        '3C / 充電袋': '隨身包',
+        '親子用品袋': '行李袋',
+        '泳池 / 海邊袋': '行李袋',
+      };
+      (target.packingLists || []).forEach((list) => {
+        (list.items || []).forEach((item) => {
+          if (catRenameMap[item.category]) item.category = catRenameMap[item.category];
+          if (locRenameMap[item.location]) item.location = locRenameMap[item.location];
+        });
+      });
+      target.packingTaxonomyV2Migrated = true;
+      migrated = true;
+    }
+
+    // 舊版升級時自動補入完整 97 項預設行李清單（僅自動補入一次，不覆蓋既有清單）
     if (!target.defaultPackingTemplateSeeded) {
       const hasDefaultList = (target.packingLists || []).some((l) => l.name === '預設出國行李清單');
       if (!hasDefaultList) {
@@ -980,8 +1014,8 @@ Strict style rules:
       target.defaultPackingTemplateSeeded = true;
       migrated = true;
     }
-    const fallbackCat = target.packingCategories[target.packingCategories.length - 1]?.name || '個人用品/其他';
-    const fallbackLoc = target.packingLocations[0]?.name || '旅行袋';
+    const fallbackCat = target.packingCategories[target.packingCategories.length - 1]?.name || '其他';
+    const fallbackLoc = target.packingLocations[0]?.name || '隨身包';
     (target.packingLists || []).forEach((list) => {
       list.isPinned = Boolean(list.isPinned);
       list.items = (list.items || []).map((item, idx) => ({
@@ -1059,24 +1093,6 @@ Strict style rules:
   });
   window.addEventListener('pagehide', () => saveState());
   window.addEventListener('pageshow', () => window.scrollTo(0, 0));
-
-  function readViewportMetricsText() {
-    try {
-      const probe = document.createElement('div');
-      probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
-      document.body.appendChild(probe);
-      const cs = getComputedStyle(probe);
-      const st = Math.round(parseFloat(cs.paddingTop) || 0);
-      const sb = Math.round(parseFloat(cs.paddingBottom) || 0);
-      probe.remove();
-      const shell = document.getElementById('app-shell');
-      const sh = shell ? Math.round(shell.getBoundingClientRect().height) : 0;
-      const vv = window.visualViewport ? Math.round(window.visualViewport.height) : 0;
-      return `視窗 ${window.innerWidth}×${window.innerHeight} · 螢幕 ${screen.width}×${screen.height} · sh:${sh} vv:${vv} st:${st} sb:${sb}`;
-    } catch (_) {
-      return '';
-    }
-  }
 
   // ─── 主題外觀同步（含 iOS 狀態列 theme-color） ───
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
@@ -3402,8 +3418,8 @@ Strict style rules:
 
   function openPackingItemModal(list, existingItem, preset = {}) {
     const isEdit = Boolean(existingItem);
-    const defaultCat = (state.packingCategories[0] && state.packingCategories[0].name) || '衣物';
-    const defaultLoc = (state.packingLocations[1] && state.packingLocations[1].name) || (state.packingLocations[0] && state.packingLocations[0].name) || '旅行袋';
+    const defaultCat = (state.packingCategories[0] && state.packingCategories[0].name) || '重要物品';
+    const defaultLoc = (state.packingLocations[0] && state.packingLocations[0].name) || '隨身包';
 
     let selectedCat = existingItem ? existingItem.category : (preset.category || defaultCat);
     let selectedLoc = existingItem ? existingItem.location : (preset.location || defaultLoc);
@@ -3441,7 +3457,7 @@ Strict style rules:
             </button>
           </div>
           <div id="f-loc-drawer" class="ios-picker-drawer" hidden></div>
-          <div class="ios-row-hint">例如：這件用品實際收在「旅行袋」，點上方可選擇或自訂位置</div>
+          <div class="ios-row-hint">例如：這件用品實際收在「行李袋」，點上方可選擇或自訂位置</div>
 
           <div class="ios-form-row">
             <span class="ios-row-label">必要項目</span>
@@ -3867,7 +3883,6 @@ Strict style rules:
           <div class="version-meta">
             <div>TransitTrip PWA · ${APP_VERSION}</div>
             <div>版本更新時間：${APP_BUILD_TIME}</div>
-            <div style="font-size:10.5px;opacity:0.65;margin-top:2px;">${escapeHtml(readViewportMetricsText())}</div>
           </div>
           <button type="button" class="version-check-btn" id="btn-check-update">檢查更新</button>
         </footer>
@@ -4048,13 +4063,14 @@ Strict style rules:
       })),
       packingCategories: state.packingCategories || DEFAULT_PACKING_CATEGORIES,
       packingLocations: state.packingLocations || DEFAULT_PACKING_LOCATIONS,
+      packingTaxonomyV2Migrated: true,
       packingLists: state.packingLists.map((l) => ({
         name: l.name,
         isPinned: Boolean(l.isPinned),
         items: (l.items || []).map((i) => ({
           name: i.name,
-          category: i.category || '個人用品/其他',
-          location: i.location || '旅行袋',
+          category: i.category || '個人用品',
+          location: i.location || '行李袋',
           isEssential: Boolean(i.isEssential),
           quantity: Math.max(1, Number(i.quantity || 1)),
           notes: i.notes || '',
@@ -4147,9 +4163,13 @@ Strict style rules:
 
         if (Array.isArray(data.packingCategories) && data.packingCategories.length > 0) {
           state.packingCategories = data.packingCategories;
+        } else {
+          state.packingCategories = DEFAULT_PACKING_CATEGORIES.map((c) => ({ ...c }));
         }
         if (Array.isArray(data.packingLocations) && data.packingLocations.length > 0) {
           state.packingLocations = data.packingLocations;
+        } else {
+          state.packingLocations = DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l }));
         }
 
         state.packingLists = data.packingLists.map((l, lIdx) => ({
@@ -4160,8 +4180,8 @@ Strict style rules:
           items: (l.items || []).map((item, iIdx) => ({
             id: uid(),
             name: item.name || '',
-            category: item.category || '個人用品/其他',
-            location: item.location || '旅行袋',
+            category: item.category || '個人用品',
+            location: item.location || '行李袋',
             isEssential: Boolean(item.isEssential),
             quantity: Math.max(1, Number(item.quantity || 1)),
             notes: typeof item.notes === 'string' ? item.notes : '',
@@ -4170,6 +4190,7 @@ Strict style rules:
           })),
         }));
 
+        state.packingTaxonomyV2Migrated = Boolean(data.packingTaxonomyV2Migrated);
         normalizePackingState(state);
 
         saveState();
