@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.6';
-  const APP_BUILD_TIME = '2026/11/28 14:05';
+  const APP_VERSION = 'v1.7';
+  const APP_BUILD_TIME = '2026/11/28 15:20';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -714,6 +714,141 @@
     return days;
   }
 
+  // ─── 內建預設 97 項完整出國行李清單範本 ───
+  const DEFAULT_PACKING_TEMPLATE_ITEMS = [
+    // 衣物 (19)
+    ['內衣', '衣物', '旅行袋', false],
+    ['內褲', '衣物', '旅行袋', false],
+    ['正式服裝', '衣物', '旅行袋', false],
+    ['防水手套', '衣物', '旅行袋', false],
+    ['長袖', '衣物', '旅行袋', false],
+    ['保暖內層', '衣物', '旅行袋', false],
+    ['保暖襪', '衣物', '旅行袋', false],
+    ['厚外套', '衣物', '旅行袋', false],
+    ['室內拖鞋', '衣物', '旅行袋', false],
+    ['洋裝', '衣物', '旅行袋', false],
+    ['短袖', '衣物', '旅行袋', false],
+    ['滑雪外套', '衣物', '旅行袋', false],
+    ['滑雪褲', '衣物', '旅行袋', false],
+    ['睡衣', '衣物', '旅行袋', false],
+    ['裙子', '衣物', '旅行袋', false],
+    ['鞋子', '衣物', '旅行袋', false],
+    ['褲子', '衣物', '旅行袋', false],
+    ['薄外套', '衣物', '旅行袋', false],
+    ['襪子', '衣物', '旅行袋', false],
+
+    // 缺一不可 (15)
+    ['不便險', '缺一不可', '證件 / 文件', false],
+    ['台幣', '缺一不可', '隨身小包', false],
+    ['交通憑證', '缺一不可', '證件 / 文件', false],
+    ['行程憑證', '缺一不可', '證件 / 文件', false],
+    ['身分證', '缺一不可', '證件 / 文件', false],
+    ['信用卡', '缺一不可', '隨身小包', false],
+    ['訂房憑證', '缺一不可', '證件 / 文件', false],
+    ['旅平險', '缺一不可', '證件 / 文件', true],
+    ['健保卡', '缺一不可', '證件 / 文件', false],
+    ['國際駕照', '缺一不可', '證件 / 文件', true],
+    ['票券', '缺一不可', '證件 / 文件', false],
+    ['當地貨幣', '缺一不可', '隨身小包', true],
+    ['簽證', '缺一不可', '證件 / 文件', true],
+    ['護照', '缺一不可', '證件 / 文件', true],
+    ['鑰匙', '缺一不可', '隨身小包', false],
+
+    // 盥洗/清潔 (16)
+    ['毛巾', '盥洗/清潔', '盥洗包', false],
+    ['牙刷', '盥洗/清潔', '盥洗包', false],
+    ['牙膏', '盥洗/清潔', '盥洗包', false],
+    ['牙線', '盥洗/清潔', '盥洗包', false],
+    ['吹風機', '盥洗/清潔', '盥洗包', false],
+    ['沐浴乳', '盥洗/清潔', '盥洗包', false],
+    ['刮鬍刀', '盥洗/清潔', '盥洗包', false],
+    ['卸妝用品', '盥洗/清潔', '盥洗包', false],
+    ['洗面乳', '盥洗/清潔', '盥洗包', false],
+    ['洗髮精', '盥洗/清潔', '盥洗包', false],
+    ['浴巾', '盥洗/清潔', '盥洗包', false],
+    ['棉花棒', '盥洗/清潔', '盥洗包', false],
+    ['潤髮乳', '盥洗/清潔', '盥洗包', false],
+    ['衛生紙', '盥洗/清潔', '隨身小包', false],
+    ['衛生棉', '盥洗/清潔', '盥洗包', false],
+    ['濕紙巾', '盥洗/清潔', '隨身小包', false],
+
+    // 化妝/保養 (18)
+    ['口紅', '化妝/保養', '化妝包', false],
+    ['化妝水', '化妝/保養', '化妝包', false],
+    ['化妝棉', '化妝/保養', '化妝包', false],
+    ['止汗劑', '化妝/保養', '化妝包', false],
+    ['身體乳', '化妝/保養', '化妝包', false],
+    ['防曬乳', '化妝/保養', '化妝包', false],
+    ['乳液', '化妝/保養', '化妝包', false],
+    ['刷具', '化妝/保養', '化妝包', false],
+    ['眉筆', '化妝/保養', '化妝包', false],
+    ['香水', '化妝/保養', '化妝包', false],
+    ['粉底', '化妝/保養', '化妝包', false],
+    ['眼影', '化妝/保養', '化妝包', false],
+    ['眼線筆', '化妝/保養', '化妝包', false],
+    ['睫毛膏', '化妝/保養', '化妝包', false],
+    ['腮紅', '化妝/保養', '化妝包', false],
+    ['隔離霜', '化妝/保養', '化妝包', false],
+    ['護唇膏', '化妝/保養', '化妝包', false],
+    ['體香膏', '化妝/保養', '化妝包', false],
+
+    // 個人用品/其他 (20)
+    ['口罩', '個人用品/其他', '隨身小包', false],
+    ['水瓶', '個人用品/其他', '隨身小包', false],
+    ['安全帽', '個人用品/其他', '旅行袋', false],
+    ['汙衣袋', '個人用品/其他', '旅行袋', false],
+    ['行李秤', '個人用品/其他', '旅行袋', true],
+    ['防蚊液', '個人用品/其他', '隨身小包', false],
+    ['雨具', '個人用品/其他', '隨身小包', false],
+    ['保健食品', '個人用品/其他', '隨身小包', false],
+    ['紙', '個人用品/其他', '隨身小包', false],
+    ['酒精', '個人用品/其他', '隨身小包', false],
+    ['乾洗手', '個人用品/其他', '隨身小包', false],
+    ['常備藥品', '個人用品/其他', '隨身小包', false],
+    ['雪鏡', '個人用品/其他', '旅行袋', false],
+    ['筆', '個人用品/其他', '隨身小包', false],
+    ['塑膠袋', '個人用品/其他', '旅行袋', false],
+    ['暖暖包', '個人用品/其他', '旅行袋', false],
+    ['飾品', '個人用品/其他', '化妝包', false],
+    ['隱形眼鏡', '個人用品/其他', '化妝包', false],
+    ['護唇膏', '個人用品/其他', '隨身小包', false],
+    ['OK繃', '個人用品/其他', '隨身小包', false],
+
+    // 3C用品 (9)
+    ['充電器', '3C用品', '3C / 充電袋', false],
+    ['耳機', '3C用品', '隨身小包', false],
+    ['行動電源', '3C用品', '3C / 充電袋', false],
+    ['延長線', '3C用品', '3C / 充電袋', false],
+    ['相機', '3C用品', '3C / 充電袋', false],
+    ['記憶卡', '3C用品', '3C / 充電袋', false],
+    ['轉接頭', '3C用品', '3C / 充電袋', true],
+    ['eSIM', '3C用品', '3C / 充電袋', true],
+    ['SIM卡', '3C用品', '3C / 充電袋', true],
+  ];
+
+  function createDefaultPackingItems() {
+    return DEFAULT_PACKING_TEMPLATE_ITEMS.map(([name, category, location, isEssential], idx) => ({
+      id: uid(),
+      name,
+      category,
+      location,
+      isEssential: Boolean(isEssential),
+      quantity: 1,
+      notes: '',
+      isPacked: false,
+      createdAt: idx + 1,
+    }));
+  }
+
+  function createDefaultPackingList(name = '預設出國行李清單') {
+    return {
+      id: uid(),
+      name,
+      createdAt: new Date().toISOString(),
+      items: createDefaultPackingItems(),
+    };
+  }
+
   // ─── 範例初始資料（與原 iOS SeedData 一致，並附上座標讓地圖秒開） ───
   function createSeedState() {
     const today = toYMD(new Date());
@@ -763,19 +898,9 @@
       ],
       packingCategories: DEFAULT_PACKING_CATEGORIES.map((c) => ({ ...c })),
       packingLocations: DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l })),
+      defaultPackingTemplateSeeded: true,
       packingLists: [
-        {
-          id: uid(),
-          name: '東京 5 日秋季行李',
-          createdAt: new Date().toISOString(),
-          items: [
-            { id: uid(), name: '護照與機票', category: '缺一不可', location: '證件 / 文件', isEssential: true, quantity: 1, notes: '起飛前再確認效期', isPacked: false, createdAt: 1 },
-            { id: uid(), name: '日幣現金 / 西瓜卡', category: '缺一不可', location: '隨身小包', isEssential: true, quantity: 1, notes: '', isPacked: false, createdAt: 2 },
-            { id: uid(), name: '行動電源與充電線', category: '3C用品', location: '3C / 充電袋', isEssential: true, quantity: 1, notes: '須放隨身行李登機', isPacked: false, createdAt: 3 },
-            { id: uid(), name: '薄外套', category: '衣物', location: '旅行袋', isEssential: false, quantity: 1, notes: '早晚溫差用', isPacked: false, createdAt: 4 },
-            { id: uid(), name: '牙刷與旅行洗面乳', category: '盥洗/清潔', location: '盥洗包', isEssential: false, quantity: 1, notes: '', isPacked: false, createdAt: 5 },
-          ],
-        },
+        createDefaultPackingList('預設出國行李清單'),
       ],
     };
   }
@@ -786,6 +911,16 @@
     }
     if (!Array.isArray(target.packingLocations) || target.packingLocations.length === 0) {
       target.packingLocations = DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l }));
+    }
+    // 舊版升級到 v1.7 時自動補入完整 97 項預設行李清單（僅自動補入一次，不覆蓋既有清單）
+    let migrated = false;
+    if (!target.defaultPackingTemplateSeeded) {
+      const hasDefaultList = (target.packingLists || []).some((l) => l.name === '預設出國行李清單');
+      if (!hasDefaultList) {
+        target.packingLists = [createDefaultPackingList('預設出國行李清單'), ...(target.packingLists || [])];
+      }
+      target.defaultPackingTemplateSeeded = true;
+      migrated = true;
     }
     const fallbackCat = target.packingCategories[target.packingCategories.length - 1]?.name || '個人用品/其他';
     const fallbackLoc = target.packingLocations[0]?.name || '旅行袋';
@@ -802,6 +937,7 @@
         createdAt: item.createdAt || idx + 1,
       }));
     });
+    if (migrated) saveState(target);
     return target;
   }
 
@@ -2256,15 +2392,34 @@
     document.getElementById('btn-manage-taxonomy').addEventListener('click', () => openPackingTaxonomyModal('category'));
 
     document.getElementById('btn-add-packing').addEventListener('click', () => {
+      let useTemplate = true;
       openModal({
         title: '新增行李清單',
         confirmText: '建立',
         bodyHtml: `
-          <div class="form-group">
-            <label class="form-label" for="f-pack-name">清單名稱</label>
-            <input class="form-input" id="f-pack-name" placeholder="例：北海道冬季裝備" />
+          <div class="ios-form-card">
+            <div class="ios-form-row">
+              <input class="ios-bare-input" id="f-pack-name" placeholder="輸入清單名稱（例：202610 東京）" />
+            </div>
+            <div class="ios-form-row">
+              <span class="ios-row-label">套用預設 97 項出國清單</span>
+              <button type="button" class="ios-switch on" id="btn-pack-use-template" role="switch" aria-checked="true" aria-label="套用預設 97 項出國清單">
+                <span class="ios-switch-knob"></span>
+              </button>
+            </div>
+          </div>
+          <div class="caption" style="padding:0 4px;line-height:1.5;">
+            開啟後會直接載入完整 6 大分類、97 項預設用品（含國外必要標記）；關閉則建立空白清單。
           </div>
         `,
+        onMount(el) {
+          const sw = el.querySelector('#btn-pack-use-template');
+          sw.addEventListener('click', () => {
+            useTemplate = !useTemplate;
+            sw.classList.toggle('on', useTemplate);
+            sw.setAttribute('aria-checked', String(useTemplate));
+          });
+        },
         onConfirm(el) {
           const name = el.querySelector('#f-pack-name').value.trim();
           if (!name) {
@@ -2275,10 +2430,10 @@
             id: uid(),
             name,
             createdAt: new Date().toISOString(),
-            items: [],
+            items: useTemplate ? createDefaultPackingItems() : [],
           });
           saveState();
-          showToast(`已建立「${name}」`);
+          showToast(useTemplate ? `已套用預設 97 項建立「${name}」` : `已建立「${name}」`);
           render();
           return true;
         },
