@@ -1550,12 +1550,39 @@ button:disabled {
 .packing-list-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px 18px;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--card-shadow);
+  transition: background-color 0.18s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
+}
+
+.packing-list-card:active {
+  background: var(--surface-2);
+  transform: scale(0.982);
+}
+
+.packing-list-icon-box {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.packing-list-icon-box .icon {
+  width: 19px;
+  height: 19px;
 }
 
 .packing-list-main {
@@ -1569,6 +1596,9 @@ button:disabled {
   font-weight: 650;
   color: var(--text);
   margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .packing-sub-actions {

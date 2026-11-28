@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.10';
-  const APP_BUILD_TIME = '2026/11/28 15:50';
+  const APP_VERSION = 'v1.11';
+  const APP_BUILD_TIME = '2026/11/28 16:55';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -900,6 +900,7 @@ Strict style rules:
     return {
       id: uid(),
       name,
+      isPinned: false,
       createdAt: new Date().toISOString(),
       items: createDefaultPackingItems(),
     };
@@ -981,6 +982,7 @@ Strict style rules:
     const fallbackCat = target.packingCategories[target.packingCategories.length - 1]?.name || '個人用品/其他';
     const fallbackLoc = target.packingLocations[0]?.name || '旅行袋';
     (target.packingLists || []).forEach((list) => {
+      list.isPinned = Boolean(list.isPinned);
       list.items = (list.items || []).map((item, idx) => ({
         id: item.id || uid(),
         name: item.name || '',
@@ -1011,6 +1013,8 @@ Strict style rules:
     searchText: '',
     isSelecting: false,
     selectedTripIds: new Set(),
+    isSelectingPacking: false,
+    selectedPackingIds: new Set(),
     expandedDaysByTrip: new Map(), // tripId -> Set(dayIndex)
     packingExpandedByList: new Map(), // listId -> Set(groupName)
     leafletMap: null,
@@ -1103,6 +1107,8 @@ Strict style rules:
     ui.stack = [];
     ui.isSelecting = false;
     ui.selectedTripIds.clear();
+    ui.isSelectingPacking = false;
+    ui.selectedPackingIds.clear();
     ui.navTransition = 'tab';
     render();
     scrollViewToTop();
@@ -2407,17 +2413,30 @@ Strict style rules:
   }
 
   function renderPacking(root) {
-    const lists = [...state.packingLists].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    const lists = [...state.packingLists].sort((a, b) => {
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+    const selDisabled = ui.selectedPackingIds.size === 0 ? 'disabled' : '';
 
     root.innerHTML = `
       <div>
         <header class="page-header">
           <h1 class="page-title">行李清單</h1>
           <div class="header-actions">
-            <button type="button" class="text-btn" id="btn-manage-taxonomy">分類管理</button>
-            <button type="button" class="text-btn" id="btn-add-packing">新增</button>
+            ${!ui.isSelectingPacking ? '<button type="button" class="text-btn" id="btn-manage-taxonomy">分類管理</button>' : ''}
+            ${!ui.isSelectingPacking ? '<button type="button" class="text-btn" id="btn-add-packing">新增</button>' : ''}
+            <button type="button" class="text-btn" id="btn-toggle-select-packing">${ui.isSelectingPacking ? '完成' : '選取'}</button>
           </div>
         </header>
+
+        ${ui.isSelectingPacking ? `
+          <div class="select-bar">
+            <button type="button" class="select-action" id="btn-pin-packing" ${selDisabled}>${iconHtml('pin')}<span>釘選</span></button>
+            <button type="button" class="select-action" id="btn-dup-packing" ${selDisabled}>${iconHtml('copy')}<span>複製</span></button>
+            <button type="button" class="select-action danger" id="btn-del-packing-sel" ${selDisabled}>${iconHtml('trash')}<span>刪除</span></button>
+          </div>
+        ` : ''}
 
         ${lists.length === 0 ? `
           <div class="empty-state-center">尚無行李清單，點選右上角「新增」建立。</div>
@@ -2428,19 +2447,20 @@ Strict style rules:
               const total = items.length;
               const packed = items.filter((i) => i.isPacked).length;
               const essentialUnpacked = items.filter((i) => i.isEssential && !i.isPacked).length;
+              const checked = ui.selectedPackingIds.has(list.id);
               return `
-                <div class="packing-list-card">
-                  <button type="button" class="packing-list-main" data-open-packing="${list.id}">
+                <button type="button" class="packing-list-card" data-packing-id="${list.id}">
+                  ${ui.isSelectingPacking ? iconHtml(checked ? 'checkCircle' : 'circle', 'trip-check') : ''}
+                  <div class="packing-list-icon-box">
+                    ${iconHtml('checklist')}
+                    ${list.isPinned ? `<span class="trip-pin-dot" aria-label="已釘選">${iconHtml('pin')}</span>` : ''}
+                  </div>
+                  <div class="packing-list-main">
                     <div class="packing-list-name">${escapeHtml(list.name)}</div>
                     <div class="caption">已準備 ${packed} / ${total} 項${essentialUnpacked > 0 ? ` · 必要未備 ${essentialUnpacked} 項` : ''}</div>
-                  </button>
-                  <button type="button" class="icon-btn-delete" data-del-packing="${list.id}" aria-label="刪除清單">
-                    ${iconHtml('trash')}
-                  </button>
-                  <button type="button" data-open-packing="${list.id}" aria-label="開啟清單">
-                    ${iconHtml('chevronRight', 'chevron')}
-                  </button>
-                </div>
+                  </div>
+                  ${!ui.isSelectingPacking ? iconHtml('chevronRight', 'chevron') : ''}
+                </button>
               `;
             }).join('')}
           </div>
@@ -2448,78 +2468,128 @@ Strict style rules:
       </div>
     `;
 
-    document.getElementById('btn-manage-taxonomy').addEventListener('click', () => openPackingTaxonomyModal('category'));
+    const taxBtn = document.getElementById('btn-manage-taxonomy');
+    if (taxBtn) taxBtn.addEventListener('click', () => openPackingTaxonomyModal('category'));
 
-    document.getElementById('btn-add-packing').addEventListener('click', () => {
-      let useTemplate = true;
-      openModal({
-        title: '新增行李清單',
-        confirmText: '建立',
-        bodyHtml: `
-          <div class="ios-form-card">
-            <div class="ios-form-row">
-              <input class="ios-bare-input" id="f-pack-name" placeholder="輸入清單名稱（例：202610 東京）" />
-            </div>
-            <div class="ios-form-row">
-              <span class="ios-row-label">套用預設 97 項出國清單</span>
-              <button type="button" class="ios-switch on" id="btn-pack-use-template" role="switch" aria-checked="true" aria-label="套用預設 97 項出國清單">
-                <span class="ios-switch-knob"></span>
-              </button>
-            </div>
-          </div>
-          <div class="caption" style="padding:0 4px;line-height:1.5;">
-            開啟後會直接載入完整 6 大分類、97 項預設用品（含國外必要標記）；關閉則建立空白清單。
-          </div>
-        `,
-        onMount(el) {
-          const sw = el.querySelector('#btn-pack-use-template');
-          sw.addEventListener('click', () => {
-            useTemplate = !useTemplate;
-            sw.classList.toggle('on', useTemplate);
-            sw.setAttribute('aria-checked', String(useTemplate));
-          });
-        },
-        onConfirm(el) {
-          const name = el.querySelector('#f-pack-name').value.trim();
-          if (!name) {
-            showToast('請輸入清單名稱');
-            return false;
-          }
-          state.packingLists.unshift({
-            id: uid(),
-            name,
-            createdAt: new Date().toISOString(),
-            items: useTemplate ? createDefaultPackingItems() : [],
-          });
-          saveState();
-          showToast(useTemplate ? `已套用預設 97 項建立「${name}」` : `已建立「${name}」`);
-          render();
-          return true;
-        },
-      });
+    document.getElementById('btn-toggle-select-packing').addEventListener('click', () => {
+      ui.isSelectingPacking = !ui.isSelectingPacking;
+      ui.selectedPackingIds.clear();
+      render();
     });
 
-    root.querySelectorAll('[data-open-packing]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        pushView({
-          view: 'packingDetail',
-          listId: btn.dataset.openPacking,
-          groupBy: 'category', // 'category' | 'location'
-          filterKey: 'all',
-          onlyEssential: false,
+    const addBtn = document.getElementById('btn-add-packing');
+    if (addBtn) {
+      addBtn.addEventListener('click', () => {
+        let useTemplate = true;
+        openModal({
+          title: '新增行李清單',
+          confirmText: '建立',
+          bodyHtml: `
+            <div class="ios-form-card">
+              <div class="ios-form-row">
+                <input class="ios-bare-input" id="f-pack-name" placeholder="輸入清單名稱（例：202610 東京）" />
+              </div>
+              <div class="ios-form-row">
+                <span class="ios-row-label">套用預設 97 項出國清單</span>
+                <button type="button" class="ios-switch on" id="btn-pack-use-template" role="switch" aria-checked="true" aria-label="套用預設 97 項出國清單">
+                  <span class="ios-switch-knob"></span>
+                </button>
+              </div>
+            </div>
+            <div class="caption" style="padding:0 4px;line-height:1.5;">
+              開啟後會直接載入完整 6 大分類、97 項預設用品（含國外必要標記）；關閉則建立空白清單。
+            </div>
+          `,
+          onMount(el) {
+            const sw = el.querySelector('#btn-pack-use-template');
+            sw.addEventListener('click', () => {
+              useTemplate = !useTemplate;
+              sw.classList.toggle('on', useTemplate);
+              sw.setAttribute('aria-checked', String(useTemplate));
+            });
+          },
+          onConfirm(el) {
+            const name = el.querySelector('#f-pack-name').value.trim();
+            if (!name) {
+              showToast('請輸入清單名稱');
+              return false;
+            }
+            state.packingLists.unshift({
+              id: uid(),
+              name,
+              isPinned: false,
+              createdAt: new Date().toISOString(),
+              items: useTemplate ? createDefaultPackingItems() : [],
+            });
+            saveState();
+            showToast(useTemplate ? `已套用預設 97 項建立「${name}」` : `已建立「${name}」`);
+            render();
+            return true;
+          },
         });
       });
-    });
+    }
 
-    root.querySelectorAll('[data-del-packing]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const list = findPackingList(btn.dataset.delPacking);
-        if (!list) return;
-        if (!confirm(`確定要刪除「${list.name}」嗎？`)) return;
-        state.packingLists = state.packingLists.filter((l) => l.id !== list.id);
+    if (ui.isSelectingPacking) {
+      document.getElementById('btn-pin-packing').addEventListener('click', () => {
+        state.packingLists.forEach((l) => {
+          if (ui.selectedPackingIds.has(l.id)) l.isPinned = !l.isPinned;
+        });
         saveState();
-        showToast('已刪除行李清單');
+        ui.selectedPackingIds.clear();
+        ui.isSelectingPacking = false;
+        showToast('已更新釘選狀態');
         render();
+      });
+
+      document.getElementById('btn-dup-packing').addEventListener('click', () => {
+        const copies = [];
+        state.packingLists.forEach((l) => {
+          if (!ui.selectedPackingIds.has(l.id)) return;
+          const copy = JSON.parse(JSON.stringify(l));
+          copy.id = uid();
+          copy.name = `${l.name}（副本）`;
+          copy.isPinned = false;
+          copy.createdAt = new Date().toISOString();
+          copy.items = (copy.items || []).map((item) => ({ ...item, id: uid() }));
+          copies.push(copy);
+        });
+        state.packingLists.unshift(...copies);
+        saveState();
+        ui.selectedPackingIds.clear();
+        ui.isSelectingPacking = false;
+        showToast(`已複製 ${copies.length} 份行李清單`);
+        render();
+      });
+
+      document.getElementById('btn-del-packing-sel').addEventListener('click', () => {
+        const count = ui.selectedPackingIds.size;
+        if (!confirm(`確定要刪除選取的 ${count} 份行李清單嗎？`)) return;
+        state.packingLists = state.packingLists.filter((l) => !ui.selectedPackingIds.has(l.id));
+        saveState();
+        ui.selectedPackingIds.clear();
+        ui.isSelectingPacking = false;
+        showToast(`已刪除 ${count} 份行李清單`);
+        render();
+      });
+    }
+
+    root.querySelectorAll('.packing-list-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const id = card.dataset.packingId;
+        if (ui.isSelectingPacking) {
+          if (ui.selectedPackingIds.has(id)) ui.selectedPackingIds.delete(id);
+          else ui.selectedPackingIds.add(id);
+          render();
+        } else {
+          pushView({
+            view: 'packingDetail',
+            listId: id,
+            groupBy: 'category',
+            filterKey: 'all',
+            onlyEssential: false,
+          });
+        }
       });
     });
   }
@@ -3400,6 +3470,7 @@ Strict style rules:
       packingLocations: state.packingLocations || DEFAULT_PACKING_LOCATIONS,
       packingLists: state.packingLists.map((l) => ({
         name: l.name,
+        isPinned: Boolean(l.isPinned),
         items: (l.items || []).map((i) => ({
           name: i.name,
           category: i.category || '個人用品/其他',
@@ -3504,6 +3575,7 @@ Strict style rules:
         state.packingLists = data.packingLists.map((l, lIdx) => ({
           id: uid(),
           name: l.name || '未命名清單',
+          isPinned: Boolean(l.isPinned),
           createdAt: new Date(Date.now() - lIdx * 1000).toISOString(),
           items: (l.items || []).map((item, iIdx) => ({
             id: uid(),
