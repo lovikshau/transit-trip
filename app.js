@@ -6,8 +6,8 @@
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.12';
-  const APP_BUILD_TIME = '2026/11/28 17:15';
+  const APP_VERSION = 'v1.13';
+  const APP_BUILD_TIME = '2026/11/28 17:30';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -1053,12 +1053,51 @@ Strict style rules:
     }
   }
 
-  // 確保切換背景或關閉前資料已同步，且 iOS 26 冷啟動不殘留整頁捲動偏移
+  // 確保切換背景或關閉前資料已同步，且 iOS 26 冷啟動不殘留底部視窗截斷偏移
+  function syncStandaloneViewportHeight() {
+    if (!isStandalonePWA()) return;
+    document.documentElement.classList.add('is-standalone');
+    const activeTag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none;';
+    document.body.appendChild(probe);
+    const lvhPx = probe.getBoundingClientRect().height || 0;
+    const safeTopPx = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+    probe.remove();
+
+    const isPortrait = window.innerHeight >= window.innerWidth;
+    const screenH = isPortrait
+      ? Math.max(window.screen.height || 0, window.screen.width || 0)
+      : Math.min(window.screen.height || 0, window.screen.width || 0);
+
+    // 若 safe-area-inset-top > 20px 代表 WebView 貼齊物理螢幕頂端（如 iOS 26 滿版模式），直接取至 screenH 避免底部被幽靈工具列截斷；
+    // 若 safe-area-inset-top === 0 代表系統狀態列在 WebView 外部（如 iOS 27），取 lvh 與 innerHeight 較大值不超出底部
+    const baseH = Math.max(lvhPx, window.innerHeight || 0, document.documentElement.clientHeight || 0);
+    const targetH = safeTopPx > 20 && screenH > baseH ? screenH : baseH;
+    if (targetH > 0) {
+      document.documentElement.style.setProperty('--standalone-vh', `${Math.round(targetH)}px`);
+    }
+  }
+
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveState();
+    else syncStandaloneViewportHeight();
   });
   window.addEventListener('pagehide', () => saveState());
-  window.addEventListener('pageshow', () => window.scrollTo(0, 0));
+  window.addEventListener('pageshow', () => {
+    window.scrollTo(0, 0);
+    syncStandaloneViewportHeight();
+    setTimeout(syncStandaloneViewportHeight, 120);
+  });
+  window.addEventListener('resize', syncStandaloneViewportHeight);
+  window.addEventListener('orientationchange', () => setTimeout(syncStandaloneViewportHeight, 150));
+  window.addEventListener('load', () => {
+    syncStandaloneViewportHeight();
+    setTimeout(syncStandaloneViewportHeight, 120);
+  });
+  syncStandaloneViewportHeight();
 
   // ─── 主題外觀同步（含 iOS 狀態列 theme-color） ───
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
@@ -3679,13 +3718,32 @@ Strict style rules:
           el.querySelectorAll('[data-tax-tab]').forEach((b) => {
             b.classList.toggle('active', b.dataset.taxTab === tab);
           });
-          listEl.innerHTML = arr.map((opt) => `
+          listEl.innerHTML = arr.map((opt, idx) => `
             <div class="taxonomy-row">
               ${iconHtml(opt.icon)}
               <span class="taxonomy-name">${escapeHtml(opt.name)}</span>
-              ${arr.length > 1 ? `<button type="button" class="ios-picker-del" data-tax-del="${escapeHtml(opt.name)}" aria-label="刪除">${iconHtml('trash')}</button>` : ''}
+              <div class="taxonomy-actions">
+                <button type="button" class="taxonomy-move-btn" data-tax-move="${idx}" data-tax-dir="-1" aria-label="上移 ${escapeHtml(opt.name)}" ${idx === 0 ? 'disabled' : ''}>${iconHtml('chevronUp')}</button>
+                <button type="button" class="taxonomy-move-btn" data-tax-move="${idx}" data-tax-dir="1" aria-label="下移 ${escapeHtml(opt.name)}" ${idx === arr.length - 1 ? 'disabled' : ''}>${iconHtml('chevronDown')}</button>
+                ${arr.length > 1 ? `<button type="button" class="ios-picker-del" data-tax-del="${escapeHtml(opt.name)}" aria-label="刪除 ${escapeHtml(opt.name)}">${iconHtml('trash')}</button>` : ''}
+              </div>
             </div>
           `).join('');
+
+          listEl.querySelectorAll('[data-tax-move]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const fromIdx = Number(btn.dataset.taxMove);
+              const dir = Number(btn.dataset.taxDir);
+              const toIdx = fromIdx + dir;
+              const targetArr = isCat ? state.packingCategories : state.packingLocations;
+              if (toIdx < 0 || toIdx >= targetArr.length) return;
+              const [moved] = targetArr.splice(fromIdx, 1);
+              targetArr.splice(toIdx, 0, moved);
+              saveState();
+              draw();
+              render();
+            });
+          });
 
           listEl.querySelectorAll('[data-tax-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
