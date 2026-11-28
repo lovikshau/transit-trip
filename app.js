@@ -5,8 +5,28 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.5';
-  const APP_BUILD_TIME = '2026/11/28 02:00';
+  const APP_VERSION = 'v1.6';
+  const APP_BUILD_TIME = '2026/11/28 14:05';
+
+  const DEFAULT_PACKING_CATEGORIES = [
+    { name: '衣物', icon: 'shirt' },
+    { name: '缺一不可', icon: 'badgeCheck' },
+    { name: '盥洗/清潔', icon: 'droplet' },
+    { name: '化妝/保養', icon: 'sparkles' },
+    { name: '個人用品/其他', icon: 'userCircle' },
+    { name: '3C用品', icon: 'bolt' },
+  ];
+
+  const DEFAULT_PACKING_LOCATIONS = [
+    { name: '化妝包', icon: 'sparkles' },
+    { name: '旅行袋', icon: 'bag' },
+    { name: '隨身小包', icon: 'pouch' },
+    { name: '證件 / 文件', icon: 'fileText' },
+    { name: '3C / 充電袋', icon: 'bolt' },
+    { name: '盥洗包', icon: 'droplet' },
+    { name: '親子用品袋', icon: 'users' },
+    { name: '泳池 / 海邊袋', icon: 'waves' },
+  ];
 
   const DAY_PALETTE = [
     '#3E5870', // D1 霧紺藍
@@ -75,6 +95,21 @@
     minusCircle: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm5 11H7v-2h10z"/></svg>',
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>',
     sparkles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></svg>',
+    grid: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7.2" height="7.2" rx="1.8"/><rect x="13.3" y="3.5" width="7.2" height="7.2" rx="1.8"/><rect x="3.5" y="13.3" width="7.2" height="7.2" rx="1.8"/><rect x="13.3" y="13.3" width="7.2" height="7.2" rx="1.8"/></svg>',
+    shirt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4h7l4 3.5-2.5 3.5-2-1.5V20h-10V9.5L3 11 0.5 7.5 4.5 4h4z" transform="translate(2,0) scale(0.84)"/><path d="M9.5 4a2.5 2.5 0 0 0 5 0"/></svg>',
+    badgeCheck: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.4l2.2 1.8 2.8-.2 1.1 2.6 2.5 1.3-.3 2.8 1.5 2.4-1.5 2.4.3 2.8-2.5 1.3-1.1 2.6-2.8-.2L12 21.6l-2.2-1.8-2.8.2-1.1-2.6-2.5-1.3.3-2.8L2.2 12l1.5-2.4-.3-2.8 2.5-1.3L7 2.9l2.8.2L12 2.4zm-1.1 12.6l5-5-1.3-1.3-3.7 3.7-1.7-1.7-1.3 1.3 3 3z"/></svg>',
+    droplet: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8C12 2.8 5.5 10.2 5.5 14.8a6.5 6.5 0 1 0 13 0C18.5 10.2 12 2.8 12 2.8z"/></svg>',
+    userCircle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9.5" r="2.8"/><path d="M7.2 18.2c1.2-2.2 3-3.2 4.8-3.2s3.6 1 4.8 3.2"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2L4.8 13.4h6l-1 8.6 9.4-11.4h-6l0-8.6z"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7V6a4 4 0 0 1 8 0v1h3a1.5 1.5 0 0 1 1.5 1.5v10A2.5 2.5 0 0 1 18 21H6a2.5 2.5 0 0 1-2.5-2.5v-10A1.5 1.5 0 0 1 5 7h3zm2 0h4V6a2 2 0 1 0-4 0v1z"/></svg>',
+    pouch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M4 10h16M9.5 6V4.5a2.5 2.5 0 0 1 5 0V6"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/></svg>',
+    fileText: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6V3z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="16.5" cy="10" r="2.2"/><path d="M15 15c2.2.3 4.5 1.8 4.5 4.5"/></svg>',
+    waves: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 13c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/></svg>',
+    tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 .8z"/><circle cx="7.5" cy="8.5" r="1.4" fill="currentColor"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--surface)"/><circle cx="15" cy="17" r="2.2" fill="var(--surface)"/></svg>',
+    chevronsUpDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>',
   };
 
   function iconHtml(name, cls = '') {
@@ -726,20 +761,48 @@
           days,
         },
       ],
+      packingCategories: DEFAULT_PACKING_CATEGORIES.map((c) => ({ ...c })),
+      packingLocations: DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l })),
       packingLists: [
         {
           id: uid(),
           name: '東京 5 日秋季行李',
           createdAt: new Date().toISOString(),
           items: [
-            { id: uid(), name: '護照與機票', isPacked: false, createdAt: 1 },
-            { id: uid(), name: '日幣現金 / 西瓜卡', isPacked: false, createdAt: 2 },
-            { id: uid(), name: '行動電源與充電線', isPacked: false, createdAt: 3 },
-            { id: uid(), name: '薄外套', isPacked: false, createdAt: 4 },
+            { id: uid(), name: '護照與機票', category: '缺一不可', location: '證件 / 文件', isEssential: true, quantity: 1, notes: '起飛前再確認效期', isPacked: false, createdAt: 1 },
+            { id: uid(), name: '日幣現金 / 西瓜卡', category: '缺一不可', location: '隨身小包', isEssential: true, quantity: 1, notes: '', isPacked: false, createdAt: 2 },
+            { id: uid(), name: '行動電源與充電線', category: '3C用品', location: '3C / 充電袋', isEssential: true, quantity: 1, notes: '須放隨身行李登機', isPacked: false, createdAt: 3 },
+            { id: uid(), name: '薄外套', category: '衣物', location: '旅行袋', isEssential: false, quantity: 1, notes: '早晚溫差用', isPacked: false, createdAt: 4 },
+            { id: uid(), name: '牙刷與旅行洗面乳', category: '盥洗/清潔', location: '盥洗包', isEssential: false, quantity: 1, notes: '', isPacked: false, createdAt: 5 },
           ],
         },
       ],
     };
+  }
+
+  function normalizePackingState(target) {
+    if (!Array.isArray(target.packingCategories) || target.packingCategories.length === 0) {
+      target.packingCategories = DEFAULT_PACKING_CATEGORIES.map((c) => ({ ...c }));
+    }
+    if (!Array.isArray(target.packingLocations) || target.packingLocations.length === 0) {
+      target.packingLocations = DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l }));
+    }
+    const fallbackCat = target.packingCategories[target.packingCategories.length - 1]?.name || '個人用品/其他';
+    const fallbackLoc = target.packingLocations[0]?.name || '旅行袋';
+    (target.packingLists || []).forEach((list) => {
+      list.items = (list.items || []).map((item, idx) => ({
+        id: item.id || uid(),
+        name: item.name || '',
+        category: item.category || fallbackCat,
+        location: item.location || fallbackLoc,
+        isEssential: Boolean(item.isEssential),
+        quantity: Math.max(1, Number(item.quantity || 1)),
+        notes: typeof item.notes === 'string' ? item.notes : '',
+        isPacked: Boolean(item.isPacked),
+        createdAt: item.createdAt || idx + 1,
+      }));
+    });
+    return target;
   }
 
   // ─── 狀態管理與持久化 ───
@@ -752,10 +815,12 @@
     navTransition: 'none', // 'push' | 'pop' | 'tab' | 'none'
     animateTimelineBody: false,
     animateSystemDay: null,
+    animatePackingGroup: null,
     searchText: '',
     isSelecting: false,
     selectedTripIds: new Set(),
     expandedDaysByTrip: new Map(), // tripId -> Set(dayIndex)
+    packingExpandedByList: new Map(), // listId -> Set(groupName)
     leafletMap: null,
     toastTimer: null,
     backupMessage: '',
@@ -770,13 +835,13 @@
         if (parsed && Array.isArray(parsed.trips) && Array.isArray(parsed.packingLists)) {
           if (!parsed.countryFlags || typeof parsed.countryFlags !== 'object') parsed.countryFlags = {};
           if (typeof parsed.userAvatar !== 'string') parsed.userAvatar = '';
-          return parsed;
+          return normalizePackingState(parsed);
         }
       }
     } catch (err) {
       console.warn('讀取本機資料失敗，將載入範例資料', err);
     }
-    const seed = createSeedState();
+    const seed = normalizePackingState(createSeedState());
     saveState(seed);
     return seed;
   }
@@ -2135,7 +2200,17 @@
     }
   }
 
-  // ─── 7. 行李清單 (PackingView & PackingDetailView) ───
+  // ─── 7. 行李清單 (PackingView & 分類手風琴 PackingDetailView) ───
+  function getPackingCategoryIcon(name) {
+    const found = (state.packingCategories || []).find((c) => c.name === name);
+    return found ? found.icon : 'tag';
+  }
+
+  function getPackingLocationIcon(name) {
+    const found = (state.packingLocations || []).find((l) => l.name === name);
+    return found ? found.icon : 'bag';
+  }
+
   function renderPacking(root) {
     const lists = [...state.packingLists].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
@@ -2144,6 +2219,7 @@
         <header class="page-header">
           <h1 class="page-title">行李清單</h1>
           <div class="header-actions">
+            <button type="button" class="text-btn" id="btn-manage-taxonomy">分類管理</button>
             <button type="button" class="text-btn" id="btn-add-packing">新增</button>
           </div>
         </header>
@@ -2153,13 +2229,15 @@
         ` : `
           <div class="packing-list-wrap">
             ${lists.map((list) => {
-              const total = (list.items || []).length;
-              const packed = (list.items || []).filter((i) => i.isPacked).length;
+              const items = list.items || [];
+              const total = items.length;
+              const packed = items.filter((i) => i.isPacked).length;
+              const essentialUnpacked = items.filter((i) => i.isEssential && !i.isPacked).length;
               return `
                 <div class="packing-list-card">
                   <button type="button" class="packing-list-main" data-open-packing="${list.id}">
                     <div class="packing-list-name">${escapeHtml(list.name)}</div>
-                    <div class="caption">已準備 ${packed} / ${total} 項</div>
+                    <div class="caption">已準備 ${packed} / ${total} 項${essentialUnpacked > 0 ? ` · 必要未備 ${essentialUnpacked} 項` : ''}</div>
                   </button>
                   <button type="button" class="icon-btn-delete" data-del-packing="${list.id}" aria-label="刪除清單">
                     ${iconHtml('trash')}
@@ -2174,6 +2252,8 @@
         `}
       </div>
     `;
+
+    document.getElementById('btn-manage-taxonomy').addEventListener('click', () => openPackingTaxonomyModal('category'));
 
     document.getElementById('btn-add-packing').addEventListener('click', () => {
       openModal({
@@ -2207,7 +2287,13 @@
 
     root.querySelectorAll('[data-open-packing]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        pushView({ view: 'packingDetail', listId: btn.dataset.openPacking });
+        pushView({
+          view: 'packingDetail',
+          listId: btn.dataset.openPacking,
+          groupBy: 'category', // 'category' | 'location'
+          filterKey: 'all',
+          onlyEssential: false,
+        });
       });
     });
 
@@ -2231,54 +2317,233 @@
       return;
     }
 
-    const sortedItems = [...(list.items || [])].sort((a, b) => {
-      if (Boolean(a.isPacked) !== Boolean(b.isPacked)) return a.isPacked ? 1 : -1;
-      return (a.createdAt || 0) - (b.createdAt || 0);
+    const groupBy = sub.groupBy || 'category';
+    const filterKey = sub.filterKey || 'all';
+    const onlyEssential = Boolean(sub.onlyEssential);
+
+    const allItems = list.items || [];
+    const scopedItems = onlyEssential ? allItems.filter((i) => i.isEssential) : allItems;
+
+    // 整理所有分類或存放位置（確保預設清單順序＋任何自訂或既有項目中的分類都會出現）
+    const baseDefs = groupBy === 'location' ? (state.packingLocations || []) : (state.packingCategories || []);
+    const groupOrder = [];
+    const seen = new Set();
+    baseDefs.forEach((def) => {
+      if (!seen.has(def.name)) {
+        seen.add(def.name);
+        groupOrder.push({ name: def.name, icon: def.icon });
+      }
     });
+    scopedItems.forEach((item) => {
+      const k = (groupBy === 'location' ? item.location : item.category) || '其他';
+      if (!seen.has(k)) {
+        seen.add(k);
+        groupOrder.push({ name: k, icon: groupBy === 'location' ? 'bag' : 'tag' });
+      }
+    });
+
+    const itemsByGroup = new Map();
+    groupOrder.forEach((g) => itemsByGroup.set(g.name, []));
+    scopedItems.forEach((item) => {
+      const k = (groupBy === 'location' ? item.location : item.category) || '其他';
+      if (!itemsByGroup.has(k)) itemsByGroup.set(k, []);
+      itemsByGroup.get(k).push(item);
+    });
+
+    // 排序：未準備優先，其次必要項目優先，再依建立順序
+    itemsByGroup.forEach((arr) => {
+      arr.sort((a, b) => {
+        if (Boolean(a.isPacked) !== Boolean(b.isPacked)) return a.isPacked ? 1 : -1;
+        if (Boolean(a.isEssential) !== Boolean(b.isEssential)) return a.isEssential ? -1 : 1;
+        return (a.createdAt || 0) - (b.createdAt || 0);
+      });
+    });
+
+    const totalCount = scopedItems.length;
+    const packedCount = scopedItems.filter((i) => i.isPacked).length;
+
+    const expandMapKey = `${list.id}:${groupBy}`;
+    if (!ui.packingExpandedByList.has(expandMapKey)) {
+      const initialSet = new Set();
+      const firstNonEmpty = groupOrder.find((g) => (itemsByGroup.get(g.name) || []).length > 0);
+      if (firstNonEmpty) initialSet.add(firstNonEmpty.name);
+      ui.packingExpandedByList.set(expandMapKey, initialSet);
+    }
+    const expandedSet = ui.packingExpandedByList.get(expandMapKey);
+
+    const visibleGroups = filterKey === 'all'
+      ? groupOrder.filter((g) => (itemsByGroup.get(g.name) || []).length > 0)
+      : groupOrder.filter((g) => g.name === filterKey);
 
     root.innerHTML = `
       <div>
         <header class="sub-nav">
           <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
           <div class="sub-nav-title">${escapeHtml(list.name)}</div>
-          <div class="sub-nav-action"></div>
+          <div class="packing-sub-actions">
+            <button type="button" class="nav-icon-btn" id="btn-detail-taxonomy" aria-label="管理分類與位置">${iconHtml('sliders')}</button>
+            <button type="button" class="nav-icon-btn accent" id="btn-detail-add-item" aria-label="新增用品">${iconHtml('plus')}</button>
+          </div>
         </header>
 
-        <form class="packing-add-row" id="packing-add-form">
-          <input class="packing-add-input" id="packing-item-input" placeholder="新增行李項目..." />
-          <button type="submit" class="packing-add-btn">加入</button>
-        </form>
+        <div class="pack-toolbar">
+          <span class="pack-toolbar-label">${groupBy === 'location' ? '依存放位置' : '依用途分類'}</span>
+          <div class="pack-mode-pills">
+            <button type="button" class="pack-mini-pill ${groupBy === 'category' ? 'active' : ''}" data-group-by="category">依用途</button>
+            <button type="button" class="pack-mini-pill ${groupBy === 'location' ? 'active' : ''}" data-group-by="location">依位置</button>
+            <button type="button" class="pack-mini-pill ${onlyEssential ? 'essential-on' : ''}" id="btn-toggle-essential">必要</button>
+          </div>
+        </div>
 
-        <div class="packing-list-wrap">
-          ${sortedItems.length === 0 ? '<div class="empty-state-center">清單目前是空的，上方輸入項目並點「加入」。</div>' : sortedItems.map((item) => `
-            <div class="packing-item-row">
-              <button type="button" class="packing-item-toggle" data-toggle-item="${item.id}">
-                <span style="color:${item.isPacked ? DAY_PALETTE[2] : 'var(--text-2)'};display:inline-flex;">
-                  ${iconHtml(item.isPacked ? 'checkCircle' : 'circle')}
-                </span>
-                <span class="packing-item-text ${item.isPacked ? 'packed' : ''}">${escapeHtml(item.name)}</span>
+        <div class="pack-chips-scroll">
+          <button type="button" class="pack-cat-chip ${filterKey === 'all' ? 'active' : ''}" data-pack-filter="all">
+            <span class="pack-cat-chip-top">${iconHtml('grid')}<span>全部</span></span>
+            <span class="pack-cat-chip-count">${packedCount}/${totalCount}</span>
+          </button>
+          ${groupOrder.map((g) => {
+            const arr = itemsByGroup.get(g.name) || [];
+            const gPacked = arr.filter((i) => i.isPacked).length;
+            const isSel = filterKey === g.name;
+            return `
+              <button type="button" class="pack-cat-chip ${isSel ? 'active' : ''}" data-pack-filter="${escapeHtml(g.name)}">
+                <span class="pack-cat-chip-top">${iconHtml(g.icon)}<span>${escapeHtml(g.name)}</span></span>
+                <span class="pack-cat-chip-count">${gPacked}/${arr.length}</span>
               </button>
-              <button type="button" class="icon-btn-delete" data-del-item="${item.id}" aria-label="刪除項目">
-                ${iconHtml('trash')}
-              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="pack-groups-wrap">
+          ${visibleGroups.length === 0 ? `
+            <div class="empty-card" style="text-align:center;align-items:center;">
+              <div class="empty-card-title">${allItems.length === 0 ? '這份行李清單還沒有用品' : '此篩選條件下尚無用品'}</div>
+              <div class="subhead">點擊右上角「＋」或下方按鈕新增用品，並自由設定用途分類與存放位置。</div>
+              <button type="button" class="primary-btn" id="btn-empty-add-item" style="margin-top:6px;">新增用品</button>
             </div>
-          `).join('')}
+          ` : visibleGroups.map((g) => {
+            const arr = itemsByGroup.get(g.name) || [];
+            const gPacked = arr.filter((i) => i.isPacked).length;
+            const gUnpacked = arr.length - gPacked;
+            const isExp = filterKey !== 'all' || expandedSet.has(g.name);
+            const animCls = ui.animatePackingGroup === g.name ? 'anim-soft' : '';
+            return `
+              <section class="pack-group-block">
+                <button type="button" class="pack-group-header ${isExp ? 'expanded' : ''}" data-toggle-group="${escapeHtml(g.name)}">
+                  <span class="pack-group-left">
+                    ${iconHtml(g.icon)}
+                    <span class="pack-group-title">${escapeHtml(g.name)}</span>
+                  </span>
+                  <span class="pack-group-right">
+                    <span class="pack-group-counts">
+                      <span class="pack-unpacked-text ${gUnpacked === 0 && arr.length > 0 ? 'done' : ''}">
+                        ${arr.length === 0 ? '尚無項目' : (gUnpacked === 0 ? '已全部準備' : `未準備 ${gUnpacked} 件`)}
+                      </span>
+                      <span class="pack-ratio-text">${gPacked}/${arr.length}</span>
+                    </span>
+                    ${iconHtml('chevronDown', 'pack-group-chevron')}
+                  </span>
+                </button>
+
+                ${isExp && arr.length > 0 ? `
+                  <div class="pack-items-card ${animCls}">
+                    ${arr.map((item) => {
+                      const secondaryInfo = groupBy === 'location'
+                        ? `分類：${item.category}`
+                        : `存放：${item.location}`;
+                      const metaParts = [secondaryInfo, item.notes].filter(Boolean).join(' · ');
+                      return `
+                        <div class="pack-item-line">
+                          <button type="button" class="packing-item-toggle" data-toggle-item="${item.id}">
+                            <span style="color:${item.isPacked ? DAY_PALETTE[2] : 'var(--border)'};display:inline-flex;">
+                              ${iconHtml(item.isPacked ? 'checkCircle' : 'circle')}
+                            </span>
+                            <span class="pack-item-body">
+                              <span class="pack-item-title-row">
+                                <span class="packing-item-text ${item.isPacked ? 'packed' : ''}">${escapeHtml(item.name)}</span>
+                                ${item.isEssential ? '<span class="pack-badge-essential">必要</span>' : ''}
+                                ${item.quantity > 1 ? `<span class="pack-badge-qty">×${item.quantity}</span>` : ''}
+                              </span>
+                              ${metaParts ? `<span class="pack-item-meta">${escapeHtml(metaParts)}</span>` : ''}
+                            </span>
+                          </button>
+                          <button type="button" class="pack-item-more" data-edit-item="${item.id}" aria-label="編輯用品">
+                            ${iconHtml('ellipsis')}
+                          </button>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </section>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
+    ui.animatePackingGroup = null;
 
     document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-detail-taxonomy').addEventListener('click', () => openPackingTaxonomyModal(groupBy));
+    document.getElementById('btn-detail-add-item').addEventListener('click', () => {
+      const preset = {};
+      if (filterKey !== 'all') {
+        if (groupBy === 'category') preset.category = filterKey;
+        else preset.location = filterKey;
+      }
+      openPackingItemModal(list, null, preset);
+    });
 
-    document.getElementById('packing-add-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = document.getElementById('packing-item-input');
-      const name = input.value.trim();
-      if (!name) return;
-      list.items.push({ id: uid(), name, isPacked: false, createdAt: Date.now() });
-      saveState();
+    const emptyAddBtn = document.getElementById('btn-empty-add-item');
+    if (emptyAddBtn) {
+      emptyAddBtn.addEventListener('click', () => {
+        const preset = {};
+        if (filterKey !== 'all') {
+          if (groupBy === 'category') preset.category = filterKey;
+          else preset.location = filterKey;
+        }
+        openPackingItemModal(list, null, preset);
+      });
+    }
+
+    root.querySelectorAll('[data-group-by]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (sub.groupBy === btn.dataset.groupBy) return;
+        sub.groupBy = btn.dataset.groupBy;
+        sub.filterKey = 'all';
+        render();
+      });
+    });
+
+    document.getElementById('btn-toggle-essential').addEventListener('click', () => {
+      sub.onlyEssential = !sub.onlyEssential;
       render();
-      const nextInput = document.getElementById('packing-item-input');
-      if (nextInput) nextInput.focus();
+    });
+
+    root.querySelectorAll('[data-pack-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sub.filterKey = btn.dataset.packFilter;
+        if (sub.filterKey !== 'all') {
+          expandedSet.add(sub.filterKey);
+          ui.animatePackingGroup = sub.filterKey;
+        }
+        render();
+      });
+    });
+
+    root.querySelectorAll('[data-toggle-group]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const gName = btn.dataset.toggleGroup;
+        if (sub.filterKey !== 'all') {
+          sub.filterKey = 'all';
+          expandedSet.add(gName);
+        } else if (expandedSet.has(gName)) {
+          expandedSet.delete(gName);
+        } else {
+          expandedSet.add(gName);
+          ui.animatePackingGroup = gName;
+        }
+        render();
+      });
     });
 
     root.querySelectorAll('[data-toggle-item]').forEach((btn) => {
@@ -2292,12 +2557,372 @@
       });
     });
 
-    root.querySelectorAll('[data-del-item]').forEach((btn) => {
+    root.querySelectorAll('[data-edit-item]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        list.items = list.items.filter((i) => i.id !== btn.dataset.delItem);
+        const item = list.items.find((i) => i.id === btn.dataset.editItem);
+        if (item) openPackingItemModal(list, item);
+      });
+    });
+  }
+
+  function openPackingItemModal(list, existingItem, preset = {}) {
+    const isEdit = Boolean(existingItem);
+    const defaultCat = (state.packingCategories[0] && state.packingCategories[0].name) || '衣物';
+    const defaultLoc = (state.packingLocations[1] && state.packingLocations[1].name) || (state.packingLocations[0] && state.packingLocations[0].name) || '旅行袋';
+
+    let selectedCat = existingItem ? existingItem.category : (preset.category || defaultCat);
+    let selectedLoc = existingItem ? existingItem.location : (preset.location || defaultLoc);
+    let isEssential = existingItem ? Boolean(existingItem.isEssential) : false;
+    let quantity = existingItem ? Math.max(1, Number(existingItem.quantity || 1)) : 1;
+    let openDrawer = null; // 'cat' | 'loc' | null
+
+    openModal({
+      title: isEdit ? '編輯用品' : '新增用品',
+      confirmText: '儲存',
+      bodyHtml: `
+        <div class="ios-section-label">用品</div>
+        <div class="ios-form-card">
+          <div class="ios-form-row">
+            <input class="ios-bare-input" id="f-item-name" placeholder="例如：行動電源" value="${escapeHtml(existingItem ? existingItem.name : '')}" />
+          </div>
+
+          <div class="ios-form-row">
+            <span class="ios-row-label">用途分類</span>
+            <button type="button" class="ios-picker-trigger" id="btn-pick-cat">
+              <span id="f-cat-icon">${iconHtml(getPackingCategoryIcon(selectedCat))}</span>
+              <span class="picker-val" id="f-cat-val">${escapeHtml(selectedCat)}</span>
+              ${iconHtml('chevronsUpDown')}
+            </button>
+          </div>
+          <div id="f-cat-drawer" class="ios-picker-drawer" hidden></div>
+          <div class="ios-row-hint">例如：行動電源的用途是「3C用品」，點上方可選擇或自訂分類</div>
+
+          <div class="ios-form-row">
+            <span class="ios-row-label">存放位置</span>
+            <button type="button" class="ios-picker-trigger" id="btn-pick-loc">
+              <span id="f-loc-icon">${iconHtml(getPackingLocationIcon(selectedLoc))}</span>
+              <span class="picker-val" id="f-loc-val">${escapeHtml(selectedLoc)}</span>
+              ${iconHtml('chevronsUpDown')}
+            </button>
+          </div>
+          <div id="f-loc-drawer" class="ios-picker-drawer" hidden></div>
+          <div class="ios-row-hint">例如：這件用品實際收在「旅行袋」，點上方可選擇或自訂位置</div>
+
+          <div class="ios-form-row">
+            <span class="ios-row-label">必要項目</span>
+            <button type="button" class="ios-switch ${isEssential ? 'on' : ''}" id="btn-item-essential" role="switch" aria-checked="${isEssential}" aria-label="是否是必要項目">
+              <span class="ios-switch-knob"></span>
+            </button>
+          </div>
+
+          <div class="ios-form-row">
+            <span class="ios-row-label" id="f-qty-label">數量：${quantity}</span>
+            <div class="ios-qty-pill">
+              <button type="button" class="ios-qty-btn" id="btn-qty-minus" aria-label="減少數量">−</button>
+              <span class="ios-qty-divider"></span>
+              <button type="button" class="ios-qty-btn" id="btn-qty-plus" aria-label="增加數量">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ios-section-label">備註</div>
+        <div class="ios-form-card">
+          <textarea class="ios-bare-textarea" id="f-item-notes" placeholder="尺寸、顏色、旅行組或拋棄式提醒（選填）">${escapeHtml(existingItem ? existingItem.notes : '')}</textarea>
+        </div>
+
+        ${isEdit ? '<button type="button" class="pill-action-btn danger" id="btn-delete-item" style="width:100%;padding:12px;">刪除此用品</button>' : ''}
+      `,
+      onMount(el) {
+        const catDrawer = el.querySelector('#f-cat-drawer');
+        const locDrawer = el.querySelector('#f-loc-drawer');
+        const catIconEl = el.querySelector('#f-cat-icon');
+        const catValEl = el.querySelector('#f-cat-val');
+        const locIconEl = el.querySelector('#f-loc-icon');
+        const locValEl = el.querySelector('#f-loc-val');
+
+        const renderDrawer = (type) => {
+          const isCat = type === 'cat';
+          const drawer = isCat ? catDrawer : locDrawer;
+          const items = isCat ? state.packingCategories : state.packingLocations;
+          const currentVal = isCat ? selectedCat : selectedLoc;
+
+          drawer.innerHTML = `
+            ${items.map((opt) => `
+              <div class="ios-picker-opt ${opt.name === currentVal ? 'selected' : ''}">
+                <button type="button" class="ios-picker-opt-main" data-pick-val="${escapeHtml(opt.name)}">
+                  <span class="ios-picker-check">${opt.name === currentVal ? iconHtml('check') : ''}</span>
+                  ${iconHtml(opt.icon)}
+                  <span>${escapeHtml(opt.name)}</span>
+                </button>
+                ${items.length > 1 ? `<button type="button" class="ios-picker-del" data-del-opt="${escapeHtml(opt.name)}" aria-label="刪除${escapeHtml(opt.name)}">${iconHtml('trash')}</button>` : ''}
+              </div>
+            `).join('')}
+            <div class="ios-picker-add-row">
+              <input class="ios-picker-add-input" data-add-input placeholder="${isCat ? '新增自訂分類...' : '新增存放位置...'}" />
+              <button type="button" class="ios-picker-add-btn" data-add-btn>新增</button>
+            </div>
+          `;
+
+          drawer.querySelectorAll('[data-pick-val]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const v = btn.dataset.pickVal;
+              if (isCat) {
+                selectedCat = v;
+                catValEl.textContent = v;
+                catIconEl.innerHTML = iconHtml(getPackingCategoryIcon(v));
+              } else {
+                selectedLoc = v;
+                locValEl.textContent = v;
+                locIconEl.innerHTML = iconHtml(getPackingLocationIcon(v));
+              }
+              openDrawer = null;
+              syncDrawers();
+            });
+          });
+
+          drawer.querySelectorAll('[data-del-opt]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const targetName = btn.dataset.delOpt;
+              if (items.length <= 1) {
+                showToast('至少需保留 1 個選項');
+                return;
+              }
+              if (isCat) {
+                state.packingCategories = state.packingCategories.filter((c) => c.name !== targetName);
+                if (selectedCat === targetName) {
+                  selectedCat = state.packingCategories[0].name;
+                  catValEl.textContent = selectedCat;
+                  catIconEl.innerHTML = iconHtml(getPackingCategoryIcon(selectedCat));
+                }
+              } else {
+                state.packingLocations = state.packingLocations.filter((l) => l.name !== targetName);
+                if (selectedLoc === targetName) {
+                  selectedLoc = state.packingLocations[0].name;
+                  locValEl.textContent = selectedLoc;
+                  locIconEl.innerHTML = iconHtml(getPackingLocationIcon(selectedLoc));
+                }
+              }
+              saveState();
+              showToast(`已刪除「${targetName}」`);
+              renderDrawer(type);
+            });
+          });
+
+          const addInput = drawer.querySelector('[data-add-input]');
+          const addCustom = () => {
+            const name = addInput.value.trim();
+            if (!name) return;
+            if (items.some((x) => x.name === name)) {
+              showToast('此名稱已存在');
+              return;
+            }
+            const icon = isCat ? 'tag' : 'bag';
+            items.push({ name, icon });
+            saveState();
+            if (isCat) {
+              selectedCat = name;
+              catValEl.textContent = name;
+              catIconEl.innerHTML = iconHtml(icon);
+            } else {
+              selectedLoc = name;
+              locValEl.textContent = name;
+              locIconEl.innerHTML = iconHtml(icon);
+            }
+            showToast(`已新增「${name}」`);
+            renderDrawer(type);
+          };
+          drawer.querySelector('[data-add-btn]').addEventListener('click', addCustom);
+          addInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addCustom();
+            }
+          });
+        };
+
+        const syncDrawers = () => {
+          catDrawer.hidden = openDrawer !== 'cat';
+          locDrawer.hidden = openDrawer !== 'loc';
+          if (openDrawer === 'cat') renderDrawer('cat');
+          if (openDrawer === 'loc') renderDrawer('loc');
+        };
+
+        el.querySelector('#btn-pick-cat').addEventListener('click', () => {
+          openDrawer = openDrawer === 'cat' ? null : 'cat';
+          syncDrawers();
+        });
+
+        el.querySelector('#btn-pick-loc').addEventListener('click', () => {
+          openDrawer = openDrawer === 'loc' ? null : 'loc';
+          syncDrawers();
+        });
+
+        const sw = el.querySelector('#btn-item-essential');
+        sw.addEventListener('click', () => {
+          isEssential = !isEssential;
+          sw.classList.toggle('on', isEssential);
+          sw.setAttribute('aria-checked', String(isEssential));
+        });
+
+        const qtyLabel = el.querySelector('#f-qty-label');
+        const updateQty = () => {
+          qtyLabel.textContent = `數量：${quantity}`;
+        };
+        el.querySelector('#btn-qty-minus').addEventListener('click', () => {
+          quantity = Math.max(1, quantity - 1);
+          updateQty();
+        });
+        el.querySelector('#btn-qty-plus').addEventListener('click', () => {
+          quantity = Math.min(99, quantity + 1);
+          updateQty();
+        });
+
+        const delBtn = el.querySelector('#btn-delete-item');
+        if (delBtn && isEdit) {
+          delBtn.addEventListener('click', () => {
+            if (!confirm(`確定要刪除「${existingItem.name}」嗎？`)) return;
+            list.items = list.items.filter((i) => i.id !== existingItem.id);
+            saveState();
+            showToast('已刪除用品');
+            el.querySelector('#modal-cancel').click();
+            render();
+          });
+        }
+      },
+      onConfirm(el) {
+        const name = el.querySelector('#f-item-name').value.trim();
+        if (!name) {
+          showToast('請輸入用品名稱');
+          return false;
+        }
+        const notes = el.querySelector('#f-item-notes').value.trim();
+
+        if (isEdit) {
+          existingItem.name = name;
+          existingItem.category = selectedCat;
+          existingItem.location = selectedLoc;
+          existingItem.isEssential = isEssential;
+          existingItem.quantity = quantity;
+          existingItem.notes = notes;
+          showToast('已更新用品');
+        } else {
+          list.items.push({
+            id: uid(),
+            name,
+            category: selectedCat,
+            location: selectedLoc,
+            isEssential,
+            quantity,
+            notes,
+            isPacked: false,
+            createdAt: Date.now(),
+          });
+          // 自動展開新加入的分類讓使用者立刻看到
+          const catMapKey = `${list.id}:category`;
+          if (!ui.packingExpandedByList.has(catMapKey)) ui.packingExpandedByList.set(catMapKey, new Set());
+          ui.packingExpandedByList.get(catMapKey).add(selectedCat);
+          const locMapKey = `${list.id}:location`;
+          if (!ui.packingExpandedByList.has(locMapKey)) ui.packingExpandedByList.set(locMapKey, new Set());
+          ui.packingExpandedByList.get(locMapKey).add(selectedLoc);
+          showToast(`已加入「${name}」`);
+        }
+
         saveState();
         render();
-      });
+        return true;
+      },
+    });
+  }
+
+  function openPackingTaxonomyModal(initialTab = 'category') {
+    let tab = initialTab === 'location' ? 'location' : 'category';
+
+    openModal({
+      title: '管理分類與存放位置',
+      confirmText: '完成',
+      bodyHtml: `
+        <div class="segmented" role="tablist">
+          <button type="button" class="seg-btn ${tab === 'category' ? 'active' : ''}" data-tax-tab="category">用途分類</button>
+          <button type="button" class="seg-btn ${tab === 'location' ? 'active' : ''}" data-tax-tab="location">存放位置</button>
+        </div>
+        <div class="ios-picker-add-row">
+          <input class="ios-picker-add-input" id="f-tax-input" placeholder="" />
+          <button type="button" class="ios-picker-add-btn" id="btn-tax-add">新增</button>
+        </div>
+        <div class="taxonomy-list" id="f-tax-list"></div>
+      `,
+      onMount(el) {
+        const input = el.querySelector('#f-tax-input');
+        const listEl = el.querySelector('#f-tax-list');
+
+        const draw = () => {
+          const isCat = tab === 'category';
+          const arr = isCat ? state.packingCategories : state.packingLocations;
+          input.placeholder = isCat ? '輸入新用途分類名稱...' : '輸入新存放位置名稱...';
+          el.querySelectorAll('[data-tax-tab]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.taxTab === tab);
+          });
+          listEl.innerHTML = arr.map((opt) => `
+            <div class="taxonomy-row">
+              ${iconHtml(opt.icon)}
+              <span class="taxonomy-name">${escapeHtml(opt.name)}</span>
+              ${arr.length > 1 ? `<button type="button" class="ios-picker-del" data-tax-del="${escapeHtml(opt.name)}" aria-label="刪除">${iconHtml('trash')}</button>` : ''}
+            </div>
+          `).join('');
+
+          listEl.querySelectorAll('[data-tax-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const target = btn.dataset.taxDel;
+              if (arr.length <= 1) {
+                showToast('至少需保留 1 個項目');
+                return;
+              }
+              if (isCat) state.packingCategories = state.packingCategories.filter((c) => c.name !== target);
+              else state.packingLocations = state.packingLocations.filter((l) => l.name !== target);
+              saveState();
+              showToast(`已刪除「${target}」`);
+              draw();
+              render();
+            });
+          });
+        };
+
+        const addItem = () => {
+          const name = input.value.trim();
+          if (!name) return;
+          const isCat = tab === 'category';
+          const arr = isCat ? state.packingCategories : state.packingLocations;
+          if (arr.some((x) => x.name === name)) {
+            showToast('此名稱已存在');
+            return;
+          }
+          arr.push({ name, icon: isCat ? 'tag' : 'bag' });
+          saveState();
+          input.value = '';
+          showToast(`已新增「${name}」`);
+          draw();
+          render();
+        };
+
+        el.querySelectorAll('[data-tax-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            tab = btn.dataset.taxTab;
+            draw();
+          });
+        });
+        el.querySelector('#btn-tax-add').addEventListener('click', addItem);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addItem();
+          }
+        });
+        draw();
+      },
+      onConfirm() {
+        render();
+        return true;
+      },
     });
   }
 
@@ -2558,9 +3183,19 @@
           }),
         })),
       })),
+      packingCategories: state.packingCategories || DEFAULT_PACKING_CATEGORIES,
+      packingLocations: state.packingLocations || DEFAULT_PACKING_LOCATIONS,
       packingLists: state.packingLists.map((l) => ({
         name: l.name,
-        items: (l.items || []).map((i) => ({ name: i.name, isPacked: Boolean(i.isPacked) })),
+        items: (l.items || []).map((i) => ({
+          name: i.name,
+          category: i.category || '個人用品/其他',
+          location: i.location || '旅行袋',
+          isEssential: Boolean(i.isEssential),
+          quantity: Math.max(1, Number(i.quantity || 1)),
+          notes: i.notes || '',
+          isPacked: Boolean(i.isPacked),
+        })),
       })),
     };
 
@@ -2646,6 +3281,13 @@
           };
         });
 
+        if (Array.isArray(data.packingCategories) && data.packingCategories.length > 0) {
+          state.packingCategories = data.packingCategories;
+        }
+        if (Array.isArray(data.packingLocations) && data.packingLocations.length > 0) {
+          state.packingLocations = data.packingLocations;
+        }
+
         state.packingLists = data.packingLists.map((l, lIdx) => ({
           id: uid(),
           name: l.name || '未命名清單',
@@ -2653,10 +3295,17 @@
           items: (l.items || []).map((item, iIdx) => ({
             id: uid(),
             name: item.name || '',
+            category: item.category || '個人用品/其他',
+            location: item.location || '旅行袋',
+            isEssential: Boolean(item.isEssential),
+            quantity: Math.max(1, Number(item.quantity || 1)),
+            notes: typeof item.notes === 'string' ? item.notes : '',
             isPacked: Boolean(item.isPacked),
             createdAt: iIdx + 1,
           })),
         }));
+
+        normalizePackingState(state);
 
         saveState();
         ui.backupMessage = `已成功還原 ${state.trips.length} 筆行程與 ${state.packingLists.length} 份行李清單。`;

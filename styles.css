@@ -166,23 +166,19 @@ button:disabled {
 
 @keyframes sheetUp {
   from {
-    transform: translate3d(0, 44px, 0);
-    opacity: 0.4;
+    transform: translate3d(0, 56px, 0);
   }
   to {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
   }
 }
 
 @keyframes sheetDown {
   from {
     transform: translate3d(0, 0, 0);
-    opacity: 1;
   }
   to {
-    transform: translate3d(0, 48px, 0);
-    opacity: 0;
+    transform: translate3d(0, 64px, 0);
   }
 }
 
@@ -1532,7 +1528,7 @@ button:disabled {
   text-decoration: none;
 }
 
-/* ─── 7. 行李清單 (PackingView) ─── */
+/* ─── 7. 行李清單 (PackingView & 分類手風琴詳情頁) ─── */
 .packing-list-wrap {
   padding: 6px 22px 28px;
   display: flex;
@@ -1564,45 +1560,255 @@ button:disabled {
   margin-bottom: 4px;
 }
 
-.packing-add-row {
-  display: flex;
-  gap: 10px;
-  padding: 16px 22px;
-}
-
-.packing-add-input {
-  flex: 1;
-  padding: 11px 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 16px;
-  outline: none;
-}
-
-.packing-add-input:focus {
-  border-color: var(--text-2);
-}
-
-.packing-add-btn {
-  padding: 11px 20px;
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  font-weight: 650;
-  flex-shrink: 0;
-}
-
-.packing-item-row {
+.packing-sub-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 64px;
+}
+
+.nav-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-icon-btn.accent {
+  background: var(--day-1);
+  border-color: var(--day-1);
+  color: #FFFFFF;
+}
+
+.nav-icon-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.pack-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 20px 8px;
+}
+
+.pack-toolbar-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pack-mode-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pack-mini-pill {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pack-mini-pill.active {
+  background: var(--btn-bg);
+  border-color: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+.pack-mini-pill.essential-on {
+  background: var(--day-1);
+  border-color: var(--day-1);
+  color: #FFFFFF;
+}
+
+/* 依用途分類橫向統計卡片列（參考附圖） */
+.pack-chips-scroll {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 20px 14px;
+  scrollbar-width: none;
+}
+
+.pack-chips-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.pack-cat-chip {
+  flex-shrink: 0;
+  min-width: 82px;
+  padding: 11px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  color: var(--text);
+}
+
+.pack-cat-chip.active {
+  background: var(--day-1);
+  border-color: var(--day-1);
+  color: #FFFFFF;
+}
+
+.pack-cat-chip-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.pack-cat-chip-top .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.pack-cat-chip-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+.pack-cat-chip.active .pack-cat-chip-count {
+  opacity: 0.94;
+}
+
+/* 分類手風琴卡片群組 */
+.pack-groups-wrap {
+  padding: 2px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pack-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pack-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 15px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--card-shadow);
+  text-align: left;
+}
+
+.pack-group-header:active {
+  background: var(--surface-2);
+  transform: scale(0.985);
+}
+
+.pack-group-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pack-group-left .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--text);
+}
+
+.pack-group-title {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pack-group-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pack-group-counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-unpacked-text {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--day-1);
+}
+
+.pack-unpacked-text.done {
+  color: var(--day-2);
+}
+
+.pack-ratio-text {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.pack-group-chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--text-2);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pack-group-header.expanded .pack-group-chevron {
+  transform: rotate(180deg);
+}
+
+/* 展開後的用品清單卡片 */
+.pack-items-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.pack-item-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pack-item-line:last-child {
+  border-bottom: none;
 }
 
 .packing-item-toggle {
@@ -1615,12 +1821,28 @@ button:disabled {
 }
 
 .packing-item-toggle .icon {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
+}
+
+.pack-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pack-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .packing-item-text {
   font-size: 15px;
+  font-weight: 550;
   color: var(--text);
   word-break: break-word;
 }
@@ -1628,6 +1850,330 @@ button:disabled {
 .packing-item-text.packed {
   text-decoration: line-through;
   color: var(--text-2);
+}
+
+.pack-badge-essential {
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(164, 92, 62, 0.14);
+  color: var(--day-1);
+}
+
+.pack-badge-qty {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pack-item-meta {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pack-item-more {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pack-item-more:active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* ─── 附圖風格「新增／編輯用品」iOS 分組表單 ─── */
+.ios-section-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding-left: 6px;
+  margin-bottom: -10px;
+}
+
+.ios-form-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+}
+
+.ios-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.ios-form-row:last-child {
+  border-bottom: none;
+}
+
+.ios-row-label {
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.ios-row-hint {
+  padding: 8px 16px 12px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.ios-bare-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 16px;
+  color: var(--text);
+  padding: 2px 0;
+}
+
+.ios-bare-input::placeholder {
+  color: var(--text-2);
+}
+
+.ios-bare-textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 15px;
+  color: var(--text);
+  min-height: 76px;
+  resize: vertical;
+  padding: 13px 16px;
+}
+
+.ios-bare-textarea::placeholder {
+  color: var(--text-2);
+}
+
+.ios-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--day-1);
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+  max-width: 66%;
+}
+
+.ios-picker-trigger span.picker-val {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ios-picker-trigger .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.ios-picker-drawer {
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ios-picker-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid transparent;
+}
+
+.ios-picker-opt.selected {
+  border-color: var(--day-1);
+}
+
+.ios-picker-opt-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  font-size: 14.5px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.ios-picker-opt-main .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--day-1);
+}
+
+.ios-picker-check {
+  width: 16px;
+  height: 16px;
+  color: var(--day-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-picker-del {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-picker-del:active {
+  background: var(--surface-2);
+  color: var(--danger);
+}
+
+.ios-picker-add-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ios-picker-add-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 15px;
+  outline: none;
+}
+
+.ios-picker-add-btn {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-size: 13px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+/* iOS 圓角撥動開關 */
+.ios-switch {
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: background-color 0.22s ease, border-color 0.22s ease;
+  flex-shrink: 0;
+}
+
+.ios-switch.on {
+  background: var(--day-1);
+  border-color: var(--day-1);
+}
+
+.ios-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+  transition: transform 0.22s cubic-bezier(0.32, 1.15, 0.5, 1);
+}
+
+.ios-switch.on .ios-switch-knob {
+  transform: translate3d(20px, 0, 0);
+}
+
+/* 附圖風格膠囊數量加減器 */
+.ios-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.ios-qty-btn {
+  width: 40px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ios-qty-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+}
+
+.taxonomy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.taxonomy-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.taxonomy-row .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--day-1);
+}
+
+.taxonomy-name {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 550;
 }
 
 /* ─── 8. 個人頁 (ProfileView) ─── */
