@@ -31,7 +31,8 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-space: calc(104px + var(--safe-bottom));
+  --tabbar-bottom: max(12px, calc(var(--safe-bottom) - 10px));
+  --tabbar-space: calc(96px + var(--tabbar-bottom));
 }
 
 :root[data-theme="dark"] {
@@ -74,12 +75,12 @@ html, body {
   padding: 0;
   height: 100%;
   width: 100%;
-  overflow-x: hidden;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
 }
 
 body.modal-open {
@@ -206,11 +207,15 @@ button:disabled {
 }
 
 #app-shell {
-  position: relative;
-  min-height: 100dvh;
-  max-width: 480px;
-  margin: 0 auto;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
   background: var(--bg);
+  overflow: hidden;
 }
 
 @media (min-width: 520px) {
@@ -218,6 +223,10 @@ button:disabled {
     background: var(--surface-2);
   }
   #app-shell {
+    left: 50%;
+    right: auto;
+    max-width: 480px;
+    transform: translateX(-50%);
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
     box-shadow: 0 0 36px rgba(0, 0, 0, 0.06);
@@ -225,8 +234,13 @@ button:disabled {
 }
 
 .view-root {
-  min-height: 100dvh;
-  padding-top: var(--safe-top);
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   padding-bottom: var(--tabbar-space);
 }
 
@@ -377,14 +391,12 @@ button:disabled {
   color: var(--text-2);
 }
 
-/* ─── 膠囊型懸浮底部導航列 ─── */
+/* ─── 膠囊型懸浮底部導航列（鎖定於 #app-shell 最底端，避免 iOS 26 首頁上浮） ─── */
 .tabbar-wrap {
-  position: fixed;
-  left: 50%;
-  bottom: calc(12px + var(--safe-bottom));
-  transform: translateX(-50%);
-  width: calc(100% - 44px);
-  max-width: 436px;
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: var(--tabbar-bottom);
   z-index: 40;
   transition: transform 0.22s ease, opacity 0.2s ease;
 }
@@ -2741,7 +2753,7 @@ button:disabled {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(96px + var(--safe-bottom));
+  bottom: calc(88px + var(--tabbar-bottom));
   transform: translate(-50%, 16px);
   background: var(--btn-bg);
   color: var(--btn-text);

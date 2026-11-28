@@ -1,10 +1,10 @@
 // TransitTrip PWA Service Worker — 網路優先 (Network-First) + 離線快取備援
-const CACHE_NAME = 'transittrip-pwa-v8';
+const CACHE_NAME = 'transittrip-pwa-v9';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=1.7',
-  './app.js?v=1.7',
+  './styles.css?v=1.8',
+  './app.js?v=1.8',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

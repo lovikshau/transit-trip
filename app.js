@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.7';
-  const APP_BUILD_TIME = '2026/11/28 15:20';
+  const APP_VERSION = 'v1.8';
+  const APP_BUILD_TIME = '2026/11/28 15:25';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -991,11 +991,12 @@
     }
   }
 
-  // 確保切換背景或關閉前資料已同步
+  // 確保切換背景或關閉前資料已同步，且 iOS 26 冷啟動不殘留整頁捲動偏移
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveState();
   });
   window.addEventListener('pagehide', () => saveState());
+  window.addEventListener('pageshow', () => window.scrollTo(0, 0));
 
   // ─── 主題外觀同步（含 iOS 狀態列 theme-color） ───
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1007,10 +1008,6 @@
     const metaTheme = document.getElementById('meta-theme-color');
     if (metaTheme) {
       metaTheme.setAttribute('content', isDark ? '#1A1917' : '#F5F1E8');
-    }
-    const appleBar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-    if (appleBar) {
-      appleBar.setAttribute('content', isDark ? 'black-translucent' : 'default');
     }
   }
 
@@ -1037,6 +1034,12 @@
     }
   }
 
+  function scrollViewToTop() {
+    const viewRoot = document.getElementById('view-root');
+    if (viewRoot) viewRoot.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }
+
   function switchTab(tabKey) {
     if (ui.activeTab === tabKey && ui.stack.length === 0) return;
     destroyMapIfAny();
@@ -1046,7 +1049,7 @@
     ui.selectedTripIds.clear();
     ui.navTransition = 'tab';
     render();
-    window.scrollTo(0, 0);
+    scrollViewToTop();
   }
 
   function pushView(viewObj) {
@@ -1054,7 +1057,7 @@
     ui.stack.push(viewObj);
     ui.navTransition = 'push';
     render();
-    window.scrollTo(0, 0);
+    scrollViewToTop();
   }
 
   function popView() {
@@ -1062,7 +1065,7 @@
     ui.stack.pop();
     ui.navTransition = 'pop';
     render();
-    window.scrollTo(0, 0);
+    scrollViewToTop();
   }
 
   function currentView() {
