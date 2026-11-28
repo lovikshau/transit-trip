@@ -1422,8 +1422,8 @@ button:disabled {
 
 .map-canvas-wrap {
   position: relative;
-  height: 50vh;
-  min-height: 290px;
+  height: 52vh;
+  min-height: 310px;
   margin: 12px 18px 0;
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -1432,19 +1432,54 @@ button:disabled {
   box-shadow: var(--card-shadow);
 }
 
-#trip-leaflet-map {
+#trip-map-canvas {
   width: 100%;
   height: 100%;
   z-index: 1;
 }
 
-.map-status-pill {
+.map-overlay-top {
   position: absolute;
   top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-engine-pill,
+.map-fit-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.map-engine-pill {
+  color: var(--text-2);
+}
+
+.map-status-pill {
+  position: absolute;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  padding: 8px 16px;
+  padding: 7px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
@@ -1452,20 +1487,92 @@ button:disabled {
   color: var(--text);
   box-shadow: var(--shadow);
   white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .transit-pin {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   color: #FFFFFF;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  border: 2px solid #FFFFFF;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  font-variant-numeric: tabular-nums;
+  border: 2.5px solid #FAF7F2;
+  box-shadow: 0 3px 10px rgba(24, 24, 24, 0.26);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.transit-pin.active {
+  transform: scale(1.26);
+  box-shadow: 0 0 0 5px rgba(250, 247, 242, 0.55), 0 5px 14px rgba(24, 24, 24, 0.36);
+  z-index: 5;
+}
+
+/* 客製和紙風格地圖 Popup（MapLibre / Mapbox） */
+.maplibregl-popup-content,
+.mapboxgl-popup-content {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  box-shadow: var(--shadow) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", sans-serif !important;
+}
+
+.maplibregl-popup-close-button,
+.mapboxgl-popup-close-button {
+  color: var(--text-2) !important;
+  font-size: 16px !important;
+  padding: 2px 7px !important;
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.mapboxgl-popup-anchor-bottom .mapboxgl-popup-tip {
+  border-top-color: var(--surface) !important;
+}
+
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.mapboxgl-popup-anchor-top .mapboxgl-popup-tip {
+  border-bottom-color: var(--surface) !important;
+}
+
+.maplibregl-ctrl-attrib,
+.mapboxgl-ctrl-attrib {
+  font-size: 10px !important;
+  opacity: 0.65;
+}
+
+.map-popup-card {
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.map-popup-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  padding-right: 14px;
+}
+
+.map-popup-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.map-popup-links {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .map-stop-list {
@@ -1484,11 +1591,27 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--card-shadow);
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.16s ease;
+}
+
+.map-stop-item.active {
+  border-color: var(--text);
+  background: var(--surface-2);
+}
+
+.map-stop-focus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
 }
 
 .map-stop-badge {
-  width: 32px;
+  min-width: 34px;
   height: 32px;
+  padding: 0 7px;
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -1496,6 +1619,7 @@ button:disabled {
   color: #FFFFFF;
   font-size: 11px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 

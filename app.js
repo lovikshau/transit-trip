@@ -5,8 +5,9 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.11';
-  const APP_BUILD_TIME = '2026/11/28 16:55';
+  const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
+  const APP_VERSION = 'v1.12';
+  const APP_BUILD_TIME = '2026/11/28 17:15';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -1017,7 +1018,8 @@ Strict style rules:
     selectedPackingIds: new Set(),
     expandedDaysByTrip: new Map(), // tripId -> Set(dayIndex)
     packingExpandedByList: new Map(), // listId -> Set(groupName)
-    leafletMap: null,
+    mapController: null,
+    mapSessionId: 0,
     toastTimer: null,
     backupMessage: '',
     tabBarMounted: false,
@@ -1061,10 +1063,15 @@ Strict style rules:
   // ─── 主題外觀同步（含 iOS 狀態列 theme-color） ───
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
+  function isDarkThemeActive() {
+    const mode = state.appearance || 'system';
+    return mode === 'dark' || (mode === 'system' && darkMedia.matches);
+  }
+
   function applyAppearance() {
     const mode = state.appearance || 'system';
     document.documentElement.setAttribute('data-theme', mode);
-    const isDark = mode === 'dark' || (mode === 'system' && darkMedia.matches);
+    const isDark = isDarkThemeActive();
     const metaTheme = document.getElementById('meta-theme-color');
     if (metaTheme) {
       metaTheme.setAttribute('content', isDark ? '#1A1917' : '#F5F1E8');
@@ -1086,11 +1093,12 @@ Strict style rules:
 
   // ─── 導航操作 ───
   function destroyMapIfAny() {
-    if (ui.leafletMap) {
+    ui.mapSessionId += 1;
+    if (ui.mapController) {
       try {
-        ui.leafletMap.remove();
+        ui.mapController.destroy();
       } catch (_) {}
-      ui.leafletMap = null;
+      ui.mapController = null;
     }
   }
 
@@ -2209,7 +2217,74 @@ Strict style rules:
     });
   }
 
-  // ─── 6. 行程地圖頁 (TripMapView — Leaflet + OpenStreetMap + 導航連結) ───
+  // ─── 6. 行程地圖頁 (多引擎：預設 MapLibre GL 向量極簡風 / 可選 Mapbox GL / Google Maps) ───
+  function getMapConfig() {
+    try {
+      const raw = localStorage.getItem(MAP_CONFIG_STORAGE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const provider = ['maplibre', 'mapbox', 'google'].includes(parsed.provider) ? parsed.provider : 'maplibre';
+        return {
+          provider,
+          mapboxToken: String(parsed.mapboxToken || '').trim(),
+          googleApiKey: String(parsed.googleApiKey || '').trim(),
+        };
+      }
+    } catch (_) {}
+    return { provider: 'maplibre', mapboxToken: '', googleApiKey: '' };
+  }
+
+  function setMapConfig(next) {
+    try {
+      localStorage.setItem(MAP_CONFIG_STORAGE, JSON.stringify({
+        provider: ['maplibre', 'mapbox', 'google'].includes(next.provider) ? next.provider : 'maplibre',
+        mapboxToken: String(next.mapboxToken || '').trim(),
+        googleApiKey: String(next.googleApiKey || '').trim(),
+      }));
+    } catch (_) {}
+  }
+
+  function getMapProviderLabel(provider) {
+    if (provider === 'mapbox') return 'Mapbox GL';
+    if (provider === 'google') return 'Google Maps';
+    return 'MapLibre';
+  }
+
+  const externalAssetPromises = new Map();
+
+  function loadExternalCss(href) {
+    if (document.querySelector(`link[href="${href}"]`)) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+
+  function loadExternalScript(src) {
+    if (externalAssetPromises.has(src)) return externalAssetPromises.get(src);
+    const p = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${src}"]`);
+      if (existing && existing.dataset.loaded === '1') {
+        resolve();
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => {
+        s.dataset.loaded = '1';
+        resolve();
+      };
+      s.onerror = () => {
+        externalAssetPromises.delete(src);
+        reject(new Error('無法載入地圖函式庫'));
+      };
+      document.head.appendChild(s);
+    });
+    externalAssetPromises.set(src, p);
+    return p;
+  }
+
   function loadGeoCache() {
     try {
       return JSON.parse(localStorage.getItem(GEOCACHE_KEY) || '{}');
@@ -2224,9 +2299,32 @@ Strict style rules:
     } catch (_) {}
   }
 
-  async function geocodeQuery(query) {
+  async function geocodeQuery(query, preferGoogle = false) {
     const cache = loadGeoCache();
     if (cache[query]) return cache[query];
+
+    // 若啟用 Google Maps，優先用 Google Geocoder（台灣／日本中文店名最精準）
+    if (preferGoogle && window.google && window.google.maps && window.google.maps.Geocoder) {
+      try {
+        const geocoder = new window.google.maps.Geocoder();
+        const pt = await new Promise((resolve) => {
+          geocoder.geocode({ address: query }, (results, status) => {
+            if (status === 'OK' && results && results[0]) {
+              const loc = results[0].geometry.location;
+              resolve({ lat: loc.lat(), lng: loc.lng() });
+            } else {
+              resolve(null);
+            }
+          });
+        });
+        if (pt) {
+          cache[query] = pt;
+          saveGeoCache(cache);
+          return pt;
+        }
+      } catch (_) {}
+    }
+
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -2244,6 +2342,67 @@ Strict style rules:
     return null;
   }
 
+  function buildMapPopupHtml(entry, city) {
+    const { day, stop, seq } = entry;
+    return `
+      <div class="map-popup-card">
+        <div class="map-popup-title">D${day.dayIndex + 1} · #${seq} ${escapeHtml(stop.title)}</div>
+        <div class="map-popup-sub">${escapeHtml(stop.startTime)} · ${escapeHtml(stop.category)}${stop.durationMinutes ? ` · ${formatDuration(stop.durationMinutes)}` : ''}</div>
+        <div class="map-popup-links">
+          <a class="mini-link-btn" href="${appleMapsUrl(stop, city)}" target="_blank" rel="noopener noreferrer">Apple 地圖</a>
+          <a class="mini-link-btn" href="${googleMapsUrl(stop, city)}" target="_blank" rel="noopener noreferrer">Google 地圖</a>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildGooglePinDataUri(seq, color) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="${color}" stroke="#FAF7F2" stroke-width="2.6"/><text x="16" y="20.5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF" font-family="-apple-system,sans-serif">${seq}</text></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+  }
+
+  const GOOGLE_WASHI_LIGHT_STYLE = [
+    { elementType: 'geometry', stylers: [{ color: '#f5f1e8' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#5c574f' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#faf7f2' }] },
+    { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+    { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#e4e8dc' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#eae2d0' }] },
+    { featureType: 'transit.line', elementType: 'geometry', stylers: [{ color: '#dfd7c8' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#d7e2e7' }] },
+  ];
+
+  const GOOGLE_WASHI_DARK_STYLE = [
+    { elementType: 'geometry', stylers: [{ color: '#1f1e1c' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#a8a39a' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#1a1917' }] },
+    { featureType: 'poi.business', stylers: [{ visibility: 'off' }] },
+    { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#242b24' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#2d2b28' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3b3732' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#233038' }] },
+  ];
+
+  function buildCartoRasterFallbackStyle(isDark) {
+    const tiles = isDark
+      ? ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png', 'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png']
+      : ['https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png', 'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png'];
+    return {
+      version: 8,
+      sources: {
+        carto: { type: 'raster', tiles, tileSize: 256, attribution: '&copy; OpenStreetMap &copy; CARTO' },
+      },
+      layers: [{ id: 'carto-layer', type: 'raster', source: 'carto' }],
+    };
+  }
+
+  function highlightActiveMapStopCard(stopId) {
+    document.querySelectorAll('.map-stop-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.mapStopId === stopId);
+    });
+  }
+
   function renderTripMap(root, sub) {
     const trip = findTrip(sub.tripId);
     if (!trip) {
@@ -2253,12 +2412,13 @@ Strict style rules:
 
     const days = getSortedDays(trip);
     const activeDayFilter = sub.filterDayIndex; // null = 全部
+    const mapCfg = getMapConfig();
 
     const visibleEntries = [];
     days.forEach((day) => {
       if (activeDayFilter !== null && day.dayIndex !== activeDayFilter) return;
-      getSortedStops(day).forEach((stop) => {
-        visibleEntries.push({ day, stop, color: dayColor(day.dayIndex) });
+      getSortedStops(day).forEach((stop, idx) => {
+        visibleEntries.push({ day, stop, seq: idx + 1, color: dayColor(day.dayIndex) });
       });
     });
 
@@ -2267,7 +2427,9 @@ Strict style rules:
         <header class="sub-nav">
           <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
           <div class="sub-nav-title">${escapeHtml(trip.title)} 地圖</div>
-          <div class="sub-nav-action"></div>
+          <div class="packing-sub-actions">
+            <button type="button" class="nav-icon-btn" id="btn-map-settings" aria-label="地圖引擎設定">${iconHtml('sliders')}</button>
+          </div>
         </header>
 
         <div class="map-filter-bar">
@@ -2280,18 +2442,24 @@ Strict style rules:
         </div>
 
         <div class="map-canvas-wrap">
-          <div id="trip-leaflet-map"></div>
-          <div class="map-status-pill" id="map-status-pill">正在載入地圖與景點座標...</div>
+          <div id="trip-map-canvas"></div>
+          <div class="map-overlay-top">
+            <span class="map-engine-pill" id="map-engine-badge">${escapeHtml(getMapProviderLabel(mapCfg.provider))}</span>
+            <button type="button" class="map-fit-btn" id="btn-map-fit-all" hidden>全部視野</button>
+          </div>
+          <div class="map-status-pill" id="map-status-pill">正在載入極簡向量地圖與站點...</div>
         </div>
 
         <div class="map-stop-list">
-          ${visibleEntries.length === 0 ? '<div class="empty-state-center">此篩選條件下尚無景點。</div>' : visibleEntries.map(({ day, stop, color }) => `
-            <div class="map-stop-item">
-              <div class="map-stop-badge" style="background:${color};">D${day.dayIndex + 1}</div>
-              <div class="map-stop-info">
-                <div class="map-stop-title">${escapeHtml(stop.title)}</div>
-                <div class="map-stop-sub">${escapeHtml(stop.startTime)} · ${escapeHtml(stop.address || stop.category)}</div>
-              </div>
+          ${visibleEntries.length === 0 ? '<div class="empty-state-center">此篩選條件下尚無景點。</div>' : visibleEntries.map(({ day, stop, seq, color }) => `
+            <div class="map-stop-item" data-map-stop-id="${stop.id}">
+              <button type="button" class="map-stop-focus" data-focus-stop="${stop.id}">
+                <div class="map-stop-badge" style="background:${color};">D${day.dayIndex + 1}·${seq}</div>
+                <div class="map-stop-info">
+                  <div class="map-stop-title">${escapeHtml(stop.title)}</div>
+                  <div class="map-stop-sub">${escapeHtml(stop.startTime)} · ${escapeHtml(stop.address || stop.category)}</div>
+                </div>
+              </button>
               <div class="map-nav-links">
                 <a class="mini-link-btn" href="${appleMapsUrl(stop, trip.city)}" target="_blank" rel="noopener noreferrer">Apple</a>
                 <a class="mini-link-btn" href="${googleMapsUrl(stop, trip.city)}" target="_blank" rel="noopener noreferrer">Google</a>
@@ -2303,6 +2471,11 @@ Strict style rules:
     `;
 
     document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-map-settings').addEventListener('click', openMapConfigModal);
+    document.getElementById('btn-map-fit-all').addEventListener('click', () => {
+      if (ui.mapController && ui.mapController.fitAll) ui.mapController.fitAll();
+    });
+
     root.querySelectorAll('[data-map-day]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sub.filterDayIndex = btn.dataset.mapDay === 'all' ? null : Number(btn.dataset.mapDay);
@@ -2311,42 +2484,32 @@ Strict style rules:
       });
     });
 
-    initTripLeafletMap(trip, visibleEntries);
+    root.querySelectorAll('[data-focus-stop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stopId = btn.dataset.focusStop;
+        if (ui.mapController && ui.mapController.focusStop) {
+          const ok = ui.mapController.focusStop(stopId);
+          if (!ok) showToast('此景點尚無座標，可直接點右側 Apple / Google 導航');
+        }
+      });
+    });
+
+    initTripMap(trip, visibleEntries);
   }
 
-  async function initTripLeafletMap(trip, entries) {
-    const statusEl = document.getElementById('map-status-pill');
-    const container = document.getElementById('trip-leaflet-map');
-    if (!container) return;
-
-    if (typeof window.L === 'undefined') {
-      if (statusEl) statusEl.textContent = '目前離線中：可使用下方清單一鍵開啟 Apple / Google 地圖導航';
-      return;
-    }
-
-    const map = window.L.map(container, { zoomControl: true }).setView([35.6812, 139.7671], 11);
-    ui.leafletMap = map;
-
-    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19,
-    }).addTo(map);
-
-    const bounds = [];
-    const linesByDay = new Map();
+  async function resolveEntriesCoords(trip, entries, sessionId, preferGoogle) {
+    const resolved = [];
     let uncachedCount = 0;
-
     for (const item of entries) {
-      if (ui.leafletMap !== map) return; // 使用者已離開地圖頁
+      if (ui.mapSessionId !== sessionId) return null;
       let lat = item.stop.lat;
       let lng = item.stop.lng;
-
       if (typeof lat !== 'number' || typeof lng !== 'number') {
         const query = item.stop.address ? item.stop.address : `${item.stop.title} ${trip.city || ''}`.trim();
-        if (uncachedCount > 0) {
-          await new Promise((r) => setTimeout(r, 650)); // 禮貌限速 Nominatim
+        if (uncachedCount > 0 && !preferGoogle) {
+          await new Promise((r) => setTimeout(r, 650));
         }
-        const pt = await geocodeQuery(query);
+        const pt = await geocodeQuery(query, preferGoogle);
         uncachedCount++;
         if (pt) {
           lat = pt.lat;
@@ -2356,49 +2519,419 @@ Strict style rules:
           saveState();
         }
       }
-
       if (typeof lat === 'number' && typeof lng === 'number') {
-        bounds.push([lat, lng]);
-        if (!linesByDay.has(item.day.dayIndex)) {
-          linesByDay.set(item.day.dayIndex, { color: item.color, coords: [] });
+        resolved.push({ ...item, lat, lng });
+      }
+    }
+    return resolved;
+  }
+
+  async function initTripMap(trip, entries) {
+    destroyMapIfAny();
+    const sessionId = ui.mapSessionId;
+    const statusEl = document.getElementById('map-status-pill');
+    const container = document.getElementById('trip-map-canvas');
+    const engineBadge = document.getElementById('map-engine-badge');
+    const fitBtn = document.getElementById('btn-map-fit-all');
+    if (!container) return;
+
+    const cfg = getMapConfig();
+    const isDark = isDarkThemeActive();
+    let provider = cfg.provider;
+
+    // 1. 嘗試 Mapbox GL（若使用者選用且已填 Token）
+    if (provider === 'mapbox') {
+      if (!cfg.mapboxToken) {
+        showToast('尚未設定 Mapbox Token，自動切換回 MapLibre');
+        provider = 'maplibre';
+      } else {
+        try {
+          loadExternalCss('https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.css');
+          await loadExternalScript('https://api.mapbox.com/mapbox-gl-js/v3.7.0/mapbox-gl.js');
+          if (ui.mapSessionId !== sessionId) return;
+          if (!window.mapboxgl) throw new Error('Mapbox GL 載入失敗');
+          if (engineBadge) engineBadge.textContent = 'Mapbox GL';
+          await mountVectorGlMap(window.mapboxgl, {
+            provider: 'mapbox',
+            container,
+            style: isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/light-v11',
+            accessToken: cfg.mapboxToken,
+            trip,
+            entries,
+            sessionId,
+            statusEl,
+            fitBtn,
+            isDark,
+          });
+          return;
+        } catch (err) {
+          showToast('Mapbox 載入失敗，已自動切回 MapLibre 免費地圖');
+          provider = 'maplibre';
         }
-        linesByDay.get(item.day.dayIndex).coords.push([lat, lng]);
-
-        const pinIcon = window.L.divIcon({
-          className: '',
-          html: `<div class="transit-pin" style="background:${item.color};">D${item.day.dayIndex + 1}</div>`,
-          iconSize: [30, 30],
-          iconAnchor: [15, 15],
-        });
-
-        const popupHtml = `
-          <div style="font-family:-apple-system,sans-serif;min-width:150px;">
-            <strong style="font-size:13px;">D${item.day.dayIndex + 1} ${escapeHtml(item.stop.title)}</strong><br/>
-            <span style="font-size:11px;color:#666;">${escapeHtml(item.stop.startTime)} · ${escapeHtml(item.stop.category)}</span>
-            <div style="margin-top:6px;display:flex;gap:8px;">
-              <a href="${appleMapsUrl(item.stop, trip.city)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">Apple 地圖</a>
-              <a href="${googleMapsUrl(item.stop, trip.city)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;">Google 地圖</a>
-            </div>
-          </div>
-        `;
-        window.L.marker([lat, lng], { icon: pinIcon }).addTo(map).bindPopup(popupHtml);
       }
     }
 
-    if (ui.leafletMap !== map) return;
+    // 2. 嘗試 Google Maps JS API（若使用者選用且已填 API Key）
+    if (provider === 'google') {
+      if (!cfg.googleApiKey) {
+        showToast('尚未設定 Google Maps API Key，自動切換回 MapLibre');
+        provider = 'maplibre';
+      } else {
+        try {
+          const gUrl = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.googleApiKey)}&language=zh-TW`;
+          await loadExternalScript(gUrl);
+          if (ui.mapSessionId !== sessionId) return;
+          if (!(window.google && window.google.maps)) throw new Error('Google Maps 載入失敗');
+          if (engineBadge) engineBadge.textContent = 'Google Maps';
+          await mountGoogleMap({ container, trip, entries, sessionId, statusEl, fitBtn, isDark });
+          return;
+        } catch (_) {
+          showToast('Google Maps 載入失敗，已自動切回 MapLibre 免費地圖');
+          provider = 'maplibre';
+        }
+      }
+    }
 
-    linesByDay.forEach(({ color, coords }) => {
-      if (coords.length > 1) {
-        window.L.polyline(coords, { color, weight: 3, opacity: 0.72, dashArray: '6, 6' }).addTo(map);
+    // 3. 預設引擎：MapLibre GL JS ＋ CARTO 極簡淺／深向量風格（免費免 Key）
+    if (engineBadge) engineBadge.textContent = 'MapLibre';
+    if (typeof window.maplibregl === 'undefined') {
+      try {
+        loadExternalCss('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css');
+        await loadExternalScript('https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js');
+      } catch (_) {}
+    }
+    if (ui.mapSessionId !== sessionId) return;
+
+    if (typeof window.maplibregl === 'undefined') {
+      if (statusEl) statusEl.textContent = '目前離線中：可直接點下方清單開啟 Apple / Google 導航';
+      return;
+    }
+
+    const vectorStyleUrl = isDark
+      ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+      : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+
+    await mountVectorGlMap(window.maplibregl, {
+      provider: 'maplibre',
+      container,
+      style: vectorStyleUrl,
+      trip,
+      entries,
+      sessionId,
+      statusEl,
+      fitBtn,
+      isDark,
+    });
+  }
+
+  async function mountVectorGlMap(glLib, opts) {
+    const { provider, container, style, accessToken, trip, entries, sessionId, statusEl, fitBtn, isDark } = opts;
+    if (provider === 'mapbox' && accessToken) {
+      glLib.accessToken = accessToken;
+    }
+
+    const map = new glLib.Map({
+      container,
+      style,
+      center: [139.7022, 35.6764],
+      zoom: 11,
+      attributionControl: true,
+    });
+    map.addControl(new glLib.NavigationControl({ showCompass: false }), 'bottom-right');
+
+    // 若向量風格因網路限制載入失敗，自動無縫切換至 CARTO 極簡高解析圖磚
+    let fellBackToRaster = false;
+    map.on('error', () => {
+      if (!fellBackToRaster && provider === 'maplibre') {
+        fellBackToRaster = true;
+        try { map.setStyle(buildCartoRasterFallbackStyle(isDark)); } catch (_) {}
       }
     });
 
-    if (bounds.length > 0) {
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+    const markersByStopId = new Map();
+    const activePinEls = new Map();
+    let currentPopup = null;
+    let resolvedBounds = null;
+
+    const controller = {
+      engine: provider,
+      map,
+      fitAll() {
+        if (!resolvedBounds) return;
+        map.fitBounds(resolvedBounds, { padding: { top: 56, right: 44, bottom: 48, left: 44 }, maxZoom: 15, duration: 550 });
+      },
+      focusStop(stopId) {
+        const rec = markersByStopId.get(stopId);
+        if (!rec) return false;
+        activePinEls.forEach((el, id) => el.classList.toggle('active', id === stopId));
+        highlightActiveMapStopCard(stopId);
+        if (currentPopup) {
+          try { currentPopup.remove(); } catch (_) {}
+        }
+        currentPopup = new glLib.Popup({ offset: 18, closeButton: true, maxWidth: '250px' })
+          .setLngLat([rec.lng, rec.lat])
+          .setHTML(buildMapPopupHtml(rec.entry, trip.city))
+          .addTo(map);
+        map.flyTo({ center: [rec.lng, rec.lat], zoom: Math.max(map.getZoom(), 15), duration: 600, essential: true });
+        return true;
+      },
+      destroy() {
+        if (currentPopup) {
+          try { currentPopup.remove(); } catch (_) {}
+        }
+        try { map.remove(); } catch (_) {}
+      },
+    };
+    ui.mapController = controller;
+
+    const styleReady = new Promise((resolve) => {
+      if (map.isStyleLoaded()) resolve();
+      else map.once('load', resolve);
+      setTimeout(resolve, 2500);
+    });
+
+    const [resolved] = await Promise.all([
+      resolveEntriesCoords(trip, entries, sessionId, false),
+      styleReady,
+    ]);
+    if (!resolved || ui.mapSessionId !== sessionId) return;
+
+    const linesByDay = new Map();
+    const bounds = new glLib.LngLatBounds();
+
+    resolved.forEach((item) => {
+      bounds.extend([item.lng, item.lat]);
+      if (!linesByDay.has(item.day.dayIndex)) {
+        linesByDay.set(item.day.dayIndex, { color: item.color, coords: [] });
+      }
+      linesByDay.get(item.day.dayIndex).coords.push([item.lng, item.lat]);
+
+      const pinEl = document.createElement('div');
+      pinEl.className = 'transit-pin';
+      pinEl.style.background = item.color;
+      pinEl.textContent = String(item.seq);
+      pinEl.title = `D${item.day.dayIndex + 1} ${item.stop.title}`;
+      pinEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        controller.focusStop(item.stop.id);
+        const card = document.querySelector(`.map-stop-item[data-map-stop-id="${item.stop.id}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      new glLib.Marker({ element: pinEl, anchor: 'center' })
+        .setLngLat([item.lng, item.lat])
+        .addTo(map);
+
+      markersByStopId.set(item.stop.id, { lat: item.lat, lng: item.lng, entry: item });
+      activePinEls.set(item.stop.id, pinEl);
+    });
+
+    const drawRoutes = () => {
+      linesByDay.forEach(({ color, coords }, dayIdx) => {
+        if (coords.length < 2) return;
+        const srcId = `trip-route-src-${dayIdx}`;
+        const layerId = `trip-route-layer-${dayIdx}`;
+        try {
+          if (map.getLayer(layerId)) map.removeLayer(layerId);
+          if (map.getSource(srcId)) map.removeSource(srcId);
+          map.addSource(srcId, {
+            type: 'geojson',
+            data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } },
+          });
+          map.addLayer({
+            id: layerId,
+            type: 'line',
+            source: srcId,
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': color, 'line-width': 3, 'line-opacity': 0.78, 'line-dasharray': [2, 1.8] },
+          });
+        } catch (_) {}
+      });
+    };
+
+    if (map.isStyleLoaded()) drawRoutes();
+    else map.once('styledata', drawRoutes);
+
+    if (resolved.length > 0) {
+      resolvedBounds = bounds;
+      map.fitBounds(bounds, { padding: { top: 56, right: 44, bottom: 48, left: 44 }, maxZoom: 15, duration: 0 });
+      if (fitBtn) fitBtn.hidden = false;
       if (statusEl) statusEl.style.display = 'none';
     } else if (statusEl) {
       statusEl.textContent = entries.length === 0 ? '尚無可顯示的景點' : '尚未解析出座標，請填寫完整地址或直接點下方導航';
     }
+  }
+
+  async function mountGoogleMap({ container, trip, entries, sessionId, statusEl, fitBtn, isDark }) {
+    const gmaps = window.google.maps;
+    const map = new gmaps.Map(container, {
+      center: { lat: 35.6764, lng: 139.7022 },
+      zoom: 12,
+      disableDefaultUI: true,
+      zoomControl: true,
+      styles: isDark ? GOOGLE_WASHI_DARK_STYLE : GOOGLE_WASHI_LIGHT_STYLE,
+    });
+
+    const infoWindow = new gmaps.InfoWindow();
+    const markersByStopId = new Map();
+    let resolvedBounds = null;
+
+    const controller = {
+      engine: 'google',
+      map,
+      fitAll() {
+        if (resolvedBounds) map.fitBounds(resolvedBounds, 48);
+      },
+      focusStop(stopId) {
+        const rec = markersByStopId.get(stopId);
+        if (!rec) return false;
+        highlightActiveMapStopCard(stopId);
+        infoWindow.setContent(buildMapPopupHtml(rec.entry, trip.city));
+        infoWindow.open(map, rec.marker);
+        map.panTo({ lat: rec.lat, lng: rec.lng });
+        if ((map.getZoom() || 12) < 15) map.setZoom(15);
+        return true;
+      },
+      destroy() {
+        infoWindow.close();
+        markersByStopId.forEach((r) => r.marker.setMap(null));
+      },
+    };
+    ui.mapController = controller;
+
+    const resolved = await resolveEntriesCoords(trip, entries, sessionId, true);
+    if (!resolved || ui.mapSessionId !== sessionId) return;
+
+    const bounds = new gmaps.LatLngBounds();
+    const linesByDay = new Map();
+
+    resolved.forEach((item) => {
+      const pos = { lat: item.lat, lng: item.lng };
+      bounds.extend(pos);
+      if (!linesByDay.has(item.day.dayIndex)) {
+        linesByDay.set(item.day.dayIndex, { color: item.color, path: [] });
+      }
+      linesByDay.get(item.day.dayIndex).path.push(pos);
+
+      const marker = new gmaps.Marker({
+        position: pos,
+        map,
+        title: `D${item.day.dayIndex + 1} ${item.stop.title}`,
+        icon: {
+          url: buildGooglePinDataUri(item.seq, item.color),
+          scaledSize: new gmaps.Size(30, 30),
+          anchor: new gmaps.Point(15, 15),
+        },
+      });
+      marker.addListener('click', () => {
+        controller.focusStop(item.stop.id);
+        const card = document.querySelector(`.map-stop-item[data-map-stop-id="${item.stop.id}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+      markersByStopId.set(item.stop.id, { lat: item.lat, lng: item.lng, marker, entry: item });
+    });
+
+    linesByDay.forEach(({ color, path }) => {
+      if (path.length < 2) return;
+      new gmaps.Polyline({
+        path,
+        geodesic: true,
+        strokeColor: color,
+        strokeOpacity: 0.78,
+        strokeWeight: 3,
+        map,
+      });
+    });
+
+    if (resolved.length > 0) {
+      resolvedBounds = bounds;
+      map.fitBounds(bounds, 48);
+      if (fitBtn) fitBtn.hidden = false;
+      if (statusEl) statusEl.style.display = 'none';
+    } else if (statusEl) {
+      statusEl.textContent = entries.length === 0 ? '尚無可顯示的景點' : '尚未解析出座標，請填寫完整地址或直接點下方導航';
+    }
+  }
+
+  function openMapConfigModal() {
+    const cfg = getMapConfig();
+    let draftProvider = cfg.provider;
+
+    openModal({
+      title: '地圖引擎設定',
+      confirmText: '儲存',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label">選擇地圖引擎</label>
+          <div class="segmented" role="radiogroup" aria-label="地圖引擎">
+            <button type="button" class="seg-btn ${draftProvider === 'maplibre' ? 'active' : ''}" data-map-provider="maplibre">MapLibre</button>
+            <button type="button" class="seg-btn ${draftProvider === 'mapbox' ? 'active' : ''}" data-map-provider="mapbox">Mapbox GL</button>
+            <button type="button" class="seg-btn ${draftProvider === 'google' ? 'active' : ''}" data-map-provider="google">Google Maps</button>
+          </div>
+        </div>
+
+        <div class="caption" id="f-map-provider-desc" style="line-height:1.6;"></div>
+
+        <div class="form-group" id="f-mapbox-group" ${draftProvider === 'mapbox' ? '' : 'hidden'}>
+          <label class="form-label" for="f-mapbox-token">Mapbox Public Token（僅存本機）</label>
+          <input class="form-input" type="password" id="f-mapbox-token" placeholder="貼上 pk.eyJ1... 開頭的 Token" value="${escapeHtml(cfg.mapboxToken)}" autocomplete="off" />
+        </div>
+
+        <div class="form-group" id="f-google-map-group" ${draftProvider === 'google' ? '' : 'hidden'}>
+          <label class="form-label" for="f-google-map-key">Google Maps API Key（僅存本機）</label>
+          <input class="form-input" type="password" id="f-google-map-key" placeholder="貼上 AIza... 開頭的 API Key" value="${escapeHtml(cfg.googleApiKey)}" autocomplete="off" />
+        </div>
+
+        <div class="caption" style="line-height:1.55;">
+          所有金鑰僅保存在你的裝置本機，不會上傳 GitHub，也不會匯出到 JSON 備份檔。若外部引擎載入失敗，會自動無縫退回免費的 MapLibre。
+        </div>
+      `,
+      onMount(el) {
+        const descEl = el.querySelector('#f-map-provider-desc');
+        const mapboxGroup = el.querySelector('#f-mapbox-group');
+        const googleGroup = el.querySelector('#f-google-map-group');
+
+        const syncProviderUi = () => {
+          el.querySelectorAll('[data-map-provider]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.mapProvider === draftProvider);
+          });
+          mapboxGroup.hidden = draftProvider !== 'mapbox';
+          googleGroup.hidden = draftProvider !== 'google';
+          if (draftProvider === 'maplibre') {
+            descEl.textContent = '預設推薦：完全免費、免申請 API Key。採用 MapLibre GL 向量引擎搭配 CARTO 極簡淺／深雙色風格，自動跟隨外觀模式。';
+          } else if (draftProvider === 'mapbox') {
+            descEl.textContent = 'Mapbox GL JS（Light / Dark v11）：極致向量質感與建築細節，每月免費 5 萬次載入，需自備 Mapbox Public Token。';
+          } else {
+            descEl.textContent = 'Google Maps JS API：套用專屬和紙淺／深極簡配色，並自動優先使用 Google Geocoder 精準定位日本／台灣中文店名，需自備 API Key。';
+          }
+        };
+
+        el.querySelectorAll('[data-map-provider]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            draftProvider = btn.dataset.mapProvider;
+            syncProviderUi();
+          });
+        });
+        syncProviderUi();
+      },
+      onConfirm(el) {
+        const mapboxToken = el.querySelector('#f-mapbox-token').value.trim();
+        const googleApiKey = el.querySelector('#f-google-map-key').value.trim();
+        if (draftProvider === 'mapbox' && !mapboxToken) {
+          showToast('請先填入 Mapbox Public Token，或改選 MapLibre');
+          return false;
+        }
+        if (draftProvider === 'google' && !googleApiKey) {
+          showToast('請先填入 Google Maps API Key，或改選 MapLibre');
+          return false;
+        }
+        setMapConfig({ provider: draftProvider, mapboxToken, googleApiKey });
+        showToast(`地圖引擎已設為 ${getMapProviderLabel(draftProvider)}`);
+        destroyMapIfAny();
+        render();
+        return true;
+      },
+    });
   }
 
   // ─── 7. 行李清單 (PackingView & 分類手風琴 PackingDetailView) ───
@@ -3272,6 +3805,14 @@ Strict style rules:
             </span>
           </button>
 
+          <button type="button" class="settings-row-btn" id="btn-profile-map-config">
+            <span class="settings-row-left">${iconHtml('map')}<span>地圖引擎設定</span></span>
+            <span class="api-key-row">
+              <span class="api-badge active">${escapeHtml(getMapProviderLabel(getMapConfig().provider))}</span>
+              ${iconHtml('chevronRight', 'chevron')}
+            </span>
+          </button>
+
           <button type="button" class="settings-row-btn" id="btn-export-json">
             <span class="settings-row-left">${iconHtml('upload')}<span>備份資料（匯出 JSON）</span></span>
             ${iconHtml('chevronRight', 'chevron')}
@@ -3312,6 +3853,7 @@ Strict style rules:
     }
 
     document.getElementById('btn-ai-key').addEventListener('click', openAiKeyModal);
+    document.getElementById('btn-profile-map-config').addEventListener('click', openMapConfigModal);
 
     const checkBtn = document.getElementById('btn-check-update');
     if (checkBtn) {
