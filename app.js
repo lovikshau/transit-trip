@@ -5,8 +5,8 @@
   const STORAGE_KEY = 'transittrip_state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
-  const APP_VERSION = 'v1.8';
-  const APP_BUILD_TIME = '2026/11/28 15:25';
+  const APP_VERSION = 'v1.9';
+  const APP_BUILD_TIME = '2026/11/28 15:35';
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '衣物', icon: 'shirt' },
@@ -417,6 +417,8 @@
       const clean = (key || '').trim();
       if (clean) localStorage.setItem(GEMINI_KEY_STORAGE, clean);
       else localStorage.removeItem(GEMINI_KEY_STORAGE);
+      sessionStorage.removeItem('transittrip_skip_image_models');
+      sessionStorage.removeItem('transittrip_working_text_model');
     } catch (_) {}
   }
 
@@ -444,6 +446,30 @@
     if (id.includes('lite')) bonus -= 0.1;
     if (id.includes('exp') || id.includes('preview')) bonus -= 0.05;
     return major * 100 + minor + bonus;
+  }
+
+  // 優先挑選 Free Tier 免費層有額度的穩定版 Flash / Flash-Lite 模型，避開 limit: 0 的高階／付費模型
+  function rankTextModelForFreeTier(name) {
+    const id = String(name || '').toLowerCase().replace(/^models\//, '');
+    const preferredOrder = [
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest',
+      'gemini-2.0-flash',
+      'gemini-2.0-flash-lite',
+    ];
+    const exactIdx = preferredOrder.indexOf(id);
+    if (exactIdx !== -1) return 2000 - exactIdx * 10;
+
+    const isFlash = id.includes('flash');
+    const isUnstable = id.includes('preview') || id.includes('exp') || id.includes('thinking');
+    const isPaidTier = id.includes('neon') || id.includes('pro') || id.includes('ultra');
+
+    if (isFlash && !isUnstable) return 1500 + parseModelVersionScore(id) * 0.1;
+    if (isFlash) return 1000 + parseModelVersionScore(id) * 0.1;
+    if (!isPaidTier) return 500 + parseModelVersionScore(id) * 0.1;
+    return parseModelVersionScore(id) * 0.1;
   }
 
   async function discoverGeminiModels(apiKey) {
@@ -478,9 +504,18 @@
     const textModels = usable
       .filter((m) => {
         const n = m.name.toLowerCase();
-        return !n.includes('image') && !n.includes('tts') && !n.includes('audio') && !n.includes('embedding') && !n.includes('vision');
+        return (
+          !n.includes('image') &&
+          !n.includes('tts') &&
+          !n.includes('audio') &&
+          !n.includes('embedding') &&
+          !n.includes('vision') &&
+          !n.includes('robotics') &&
+          !n.includes('computer-use') &&
+          !n.includes('deep-research')
+        );
       })
-      .sort((a, b) => parseModelVersionScore(b.name) - parseModelVersionScore(a.name))
+      .sort((a, b) => rankTextModelForFreeTier(b.name) - rankTextModelForFreeTier(a.name))
       .map((m) => m.name.replace(/^models\//, ''));
 
     return { imageModels, textModels };
@@ -530,45 +565,60 @@
     }
 
     if (!imageModels.length) {
-      imageModels = ['gemini-3.1-flash-image-preview', 'gemini-3-pro-image-preview', 'gemini-2.5-flash-image'];
+      imageModels = ['gemini-2.5-flash-image', 'gemini-3.1-flash-image-preview'];
     }
-    if (!textModels.length) {
-      textModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
-    }
+    const freeTierFallbacks = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+    const mergedTextModels = [];
+    const rememberModel = (() => {
+      try { return sessionStorage.getItem('transittrip_working_text_model') || ''; } catch (_) { return ''; }
+    })();
+    [rememberModel, ...textModels, ...freeTierFallbacks].forEach((m) => {
+      if (m && !mergedTextModels.includes(m)) mergedTextModels.push(m);
+    });
 
     const baseUrl = useVertexFallback ? VERTEX_EXPRESS_BASE : AI_STUDIO_BASE;
     const useQueryKey = useVertexFallback;
 
-    // 1. 優先嘗試生圖模型生成水彩插畫國旗
-    for (const modelId of imageModels.slice(0, 3)) {
-      try {
-        const imgRes = await callGeminiEndpoint(baseUrl, modelId, apiKey, {
-          contents: [{ role: 'user', parts: [{ text: imgPrompt }] }],
-          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
-        }, useQueryKey);
-        if (imgRes.ok) {
-          const imgJson = await imgRes.json();
-          const parts = imgJson?.candidates?.[0]?.content?.parts || [];
-          const imgPart = parts.find((p) => p.inlineData && p.inlineData.data);
-          if (imgPart) {
-            const mime = imgPart.inlineData.mimeType || 'image/png';
-            const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 160, 160, 0.84);
-            if (!state.countryFlags) state.countryFlags = {};
-            state.countryFlags[key] = { type: 'image', data: compressed, model: modelId, updatedAt: new Date().toISOString() };
-            saveState();
-            return state.countryFlags[key];
+    // 1. 若金鑰支援生圖模型，先嘗試 1–2 個（若免費層回傳 limit: 0 則立即跳過，改走免費 Flash SVG）
+    const skipImg = (() => {
+      try { return sessionStorage.getItem('transittrip_skip_image_models') === '1'; } catch (_) { return false; }
+    })();
+    if (!skipImg) {
+      for (const modelId of imageModels.slice(0, 2)) {
+        try {
+          const imgRes = await callGeminiEndpoint(baseUrl, modelId, apiKey, {
+            contents: [{ role: 'user', parts: [{ text: imgPrompt }] }],
+            generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+          }, useQueryKey);
+          if (imgRes.ok) {
+            const imgJson = await imgRes.json();
+            const parts = imgJson?.candidates?.[0]?.content?.parts || [];
+            const imgPart = parts.find((p) => p.inlineData && p.inlineData.data);
+            if (imgPart) {
+              const mime = imgPart.inlineData.mimeType || 'image/png';
+              const compressed = await compressImageDataUrl(`data:${mime};base64,${imgPart.inlineData.data}`, 160, 160, 0.84);
+              if (!state.countryFlags) state.countryFlags = {};
+              state.countryFlags[key] = { type: 'image', data: compressed, model: modelId, updatedAt: new Date().toISOString() };
+              saveState();
+              return state.countryFlags[key];
+            }
+          } else {
+            const j = await imgRes.json().catch(() => ({}));
+            const msg = j?.error?.message || `HTTP ${imgRes.status}`;
+            lastError = msg;
+            if (imgRes.status === 429 && /limit:\s*0|free_tier/i.test(msg)) {
+              try { sessionStorage.setItem('transittrip_skip_image_models', '1'); } catch (_) {}
+              break;
+            }
           }
-        } else {
-          const j = await imgRes.json().catch(() => ({}));
-          lastError = j?.error?.message || `HTTP ${imgRes.status}`;
+        } catch (e) {
+          lastError = e.message || lastError;
         }
-      } catch (e) {
-        lastError = e.message || lastError;
       }
     }
 
-    // 2. 備援：使用目前金鑰可用的最新 Flash 模型繪製專屬和紙插畫 SVG 國旗
-    for (const modelId of textModels.slice(0, 4)) {
+    // 2. 優先使用 Free Tier 可用的穩定版 Flash / Flash-Lite 模型繪製專屬和紙插畫 SVG 國旗
+    for (const modelId of mergedTextModels.slice(0, 10)) {
       try {
         const svgRes = await callGeminiEndpoint(baseUrl, modelId, apiKey, {
           contents: [{ role: 'user', parts: [{ text: svgPrompt }] }],
@@ -578,6 +628,7 @@
           const rawText = (svgJson?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n');
           const cleanSvg = sanitizeSvgMarkup(rawText);
           if (cleanSvg) {
+            try { sessionStorage.setItem('transittrip_working_text_model', modelId); } catch (_) {}
             if (!state.countryFlags) state.countryFlags = {};
             state.countryFlags[key] = { type: 'svg', data: cleanSvg, model: modelId, updatedAt: new Date().toISOString() };
             saveState();
@@ -592,6 +643,9 @@
       }
     }
 
+    if (/quota|rate-limit|limit:\s*0|429/i.test(lastError)) {
+      throw new Error('目前 Gemini 免費方案配額暫時受限或已達上限，請稍後再試（已自動使用內建和紙插畫國旗）');
+    }
     throw new Error(`Gemini API 呼叫失敗：${lastError || '請確認 API Key 權限或配額'}`);
   }
 
