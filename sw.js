@@ -1,11 +1,11 @@
 // TransitTrip PWA Service Worker — 網路優先 (Network-First) + 獨立字體長效快取（更新絕不動到本機資料）
-const CACHE_NAME = 'transittrip-pwa-v17';
+const CACHE_NAME = 'transittrip-pwa-v18';
 const FONT_CACHE_NAME = 'transittrip-fonts-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=1.16',
-  './app.js?v=1.16',
+  './styles.css?v=1.17',
+  './app.js?v=1.17',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

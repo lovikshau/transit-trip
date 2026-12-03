@@ -8,10 +8,27 @@
   const IDB_STORE = 'kv';
   const IDB_STATE_KEY = 'state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
+  const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.16';
-  const APP_BUILD_TIME = '2026/12/03 20:35';
+  const APP_VERSION = 'v1.17';
+  const APP_BUILD_TIME = '2026/12/03 21:10';
+
+  const ISO2_TO_ISO3 = {
+    JP: 'JPN', TW: 'TWN', KR: 'KOR', TH: 'THA', VN: 'VNM', SG: 'SGP',
+    HK: 'HKG', MO: 'MAC', CN: 'CHN', US: 'USA', CA: 'CAN', GB: 'GBR',
+    FR: 'FRN', IT: 'ITA', DE: 'DEU', CH: 'CHE', ES: 'ESP', NL: 'NLD',
+    AU: 'AUS', NZ: 'NZL', MY: 'MYS', PH: 'PHL', ID: 'IDN',
+  };
+
+  const TRANSPORT_TYPES = [
+    { key: '航班', icon: 'airplane' },
+    { key: '新幹線・火車', icon: 'tram' },
+    { key: '地鐵・公車', icon: 'tram' },
+    { key: '客運・接駁', icon: 'tram' },
+    { key: '租車・自駕', icon: 'mappin' },
+    { key: '渡輪・其他', icon: 'waves' },
+  ];
 
   const FONT_OPTIONS = [
     { key: 'system', label: '系統預設', sub: 'iOS / 系統原生字體', previewFamily: 'var(--font-system)', fullFamily: '' },
@@ -125,6 +142,9 @@
     chevronsUpDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>',
     typeFont: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>',
+    cloudSun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M17.66 6.34l1.41-1.41"/><path d="M15.5 11a4 4 0 0 0-7.75-1.1"/><path d="M7.5 19h9.5a3.5 3.5 0 0 0 .5-6.96A4.5 4.5 0 0 0 8.8 11a3.5 3.5 0 0 0-1.3 8z"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.3L3 16"/><path d="M3 21v-5h5"/></svg>',
+    fileUpload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>',
   };
 
   function iconHtml(name, cls = '') {
@@ -1351,6 +1371,12 @@ Strict style rules:
       renderDailyTimeline(root, sub);
     } else if (sub.view === 'map') {
       renderTripMap(root, sub);
+    } else if (sub.view === 'weather') {
+      renderTripWeather(root, sub);
+    } else if (sub.view === 'transport') {
+      renderTripTransport(root, sub);
+    } else if (sub.view === 'stay') {
+      renderTripStay(root, sub);
     } else if (sub.view === 'packingDetail') {
       renderPackingDetail(root, sub);
     }
@@ -1901,6 +1927,8 @@ Strict style rules:
     const ratio = getTripProgressRatio(trip);
     const pct = Math.max(0, Math.min(100, ratio * 100));
     const subPlace = [trip.city, trip.country].filter(Boolean).join(' · ');
+    const transportCount = (Array.isArray(trip.transports) ? trip.transports.length : 0) + getTimelineTransportStops(trip).length;
+    const stayCount = (Array.isArray(trip.stays) ? trip.stays.length : 0) + getTimelineStayStops(trip).length;
 
     root.innerHTML = `
       <div>
@@ -1959,6 +1987,44 @@ Strict style rules:
               </div>
               ${iconHtml('chevronRight', 'chevron')}
             </button>
+
+            <button type="button" class="overview-link" id="go-weather">
+              ${iconHtml('cloudSun', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">氣候</div>
+                <div class="overview-link-sub">天氣整理與穿搭推薦</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
+
+            <button type="button" class="overview-link" id="go-transport">
+              ${iconHtml('tram', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">交通</div>
+                <div class="overview-link-sub">${transportCount > 0 ? `${transportCount} 筆航班／車次與交通資訊` : '整理航班、車次與轉乘資訊'}</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
+
+            <button type="button" class="overview-link" id="go-stay">
+              ${iconHtml('bed', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">住宿</div>
+                <div class="overview-link-sub">${stayCount > 0 ? `${stayCount} 間住宿地點` : '整理整趟旅程的住宿地點'}</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
+          </div>
+
+          <div class="overview-import-card">
+            <button type="button" class="overview-import-btn" id="btn-import-trip-file">
+              <span class="overview-import-badge">${iconHtml('fileUpload')}</span>
+              <div class="overview-link-body">
+                <div class="overview-link-title" style="font-size:15px;">上傳檔案自動加入景點</div>
+                <div class="overview-link-sub">支援 PDF、行程截圖、TXT / CSV / ICS 檔案或貼上文字</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
           </div>
         </div>
       </div>
@@ -1974,6 +2040,1538 @@ Strict style rules:
     });
     document.getElementById('go-map').addEventListener('click', () => {
       pushView({ view: 'map', tripId: trip.id, filterDayIndex: null });
+    });
+    document.getElementById('go-weather').addEventListener('click', () => {
+      pushView({
+        view: 'weather',
+        tripId: trip.id,
+        queryPlace: trip.city || trip.country || '東京',
+        startDate: trip.startDate,
+        endDate: trip.endDate,
+      });
+    });
+    document.getElementById('go-transport').addEventListener('click', () => {
+      pushView({ view: 'transport', tripId: trip.id });
+    });
+    document.getElementById('go-stay').addEventListener('click', () => {
+      pushView({ view: 'stay', tripId: trip.id });
+    });
+    document.getElementById('btn-import-trip-file').addEventListener('click', () => {
+      openTripFileImportModal(trip);
+    });
+  }
+
+  // ─── 3A. 行程氣候與穿搭推薦 (TripWeatherView — Open-Meteo 免費免 Key) ───
+  function describeWmoWeather(code) {
+    const c = Number(code);
+    if (c === 0) return { icon: '☀️', text: '晴朗', rain: false, snow: false };
+    if (c === 1) return { icon: '🌤️', text: '大致晴朗', rain: false, snow: false };
+    if (c === 2) return { icon: '⛅', text: '晴時多雲', rain: false, snow: false };
+    if (c === 3) return { icon: '☁️', text: '陰天多雲', rain: false, snow: false };
+    if (c === 45 || c === 48) return { icon: '🌫️', text: '有霧', rain: false, snow: false };
+    if (c >= 51 && c <= 57) return { icon: '🌦️', text: '毛毛細雨', rain: true, snow: false };
+    if (c >= 61 && c <= 65) return { icon: '🌧️', text: c >= 65 ? '大雨' : c >= 63 ? '中雨' : '小雨', rain: true, snow: false };
+    if (c >= 66 && c <= 67) return { icon: '🌨️', text: '凍雨', rain: true, snow: true };
+    if (c >= 71 && c <= 77) return { icon: '❄️', text: c >= 75 ? '大雪' : '降雪', rain: false, snow: true };
+    if (c >= 80 && c <= 82) return { icon: '🌦️', text: '陣雨', rain: true, snow: false };
+    if (c >= 85 && c <= 86) return { icon: '🌨️', text: '陣雪', rain: false, snow: true };
+    if (c >= 95) return { icon: '⛈️', text: '雷陣雨', rain: true, snow: false };
+    return { icon: '🌤️', text: '多雲時晴', rain: false, snow: false };
+  }
+
+  function loadWeatherCache() {
+    try { return JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || '{}'); } catch (_) { return {}; }
+  }
+
+  function saveWeatherCache(cache) {
+    try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+  }
+
+  async function resolveWeatherCoords(place) {
+    const q = String(place || '').trim();
+    if (!q) throw new Error('請輸入地點名稱');
+    // 1. Open-Meteo Geocoding API（支援中文／日文／英文）
+    try {
+      const u = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=zh&format=json`;
+      const res = await fetch(u);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.results) && data.results.length > 0) {
+          const hit = data.results[0];
+          const label = [hit.name, hit.admin1, hit.country].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ');
+          return { lat: hit.latitude, lng: hit.longitude, label: label || q };
+        }
+      }
+    } catch (_) {}
+
+    // 2. 備援：Nominatim
+    try {
+      const u2 = `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=zh-TW,ja,en&limit=1&q=${encodeURIComponent(q)}`;
+      const res2 = await fetch(u2, { headers: { Accept: 'application/json' } });
+      if (res2.ok) {
+        const arr = await res2.json();
+        if (Array.isArray(arr) && arr.length > 0) {
+          const hit = arr[0];
+          return { lat: parseFloat(hit.lat), lng: parseFloat(hit.lon), label: hit.name || q };
+        }
+      }
+    } catch (_) {}
+
+    throw new Error(`找不到「${q}」的地理座標，請改用城市名稱（例：東京、大阪、台北）`);
+  }
+
+  function shiftYearYMD(ymd, deltaYears) {
+    const d = parseYMD(ymd);
+    d.setFullYear(d.getFullYear() + deltaYears);
+    return toYMD(d);
+  }
+
+  async function fetchWeatherSummary(place, startDate, endDate) {
+    const sDate = startDate || toYMD(new Date());
+    let eDate = endDate && endDate >= sDate ? endDate : sDate;
+    // 最多查詢 16 天，避免過長區間造成 API 超限
+    if (diffDaysYMD(sDate, eDate) > 15) {
+      eDate = addDaysYMD(sDate, 15);
+    }
+
+    const cacheKey = `${place.trim().toLowerCase()}|${sDate}|${eDate}`;
+    const cache = loadWeatherCache();
+    const cached = cache[cacheKey];
+    if (cached && cached.fetchedAt && Date.now() - cached.fetchedAt < 3 * 3600 * 1000) {
+      return cached.data;
+    }
+
+    const geo = await resolveWeatherCoords(place);
+    const today = toYMD(new Date());
+    const maxForecastDate = addDaysYMD(today, 15);
+
+    let mode = 'forecast'; // 'forecast' | 'historical-ref' | 'historical'
+    let queryStart = sDate;
+    let queryEnd = eDate;
+    let apiUrl = '';
+
+    if (sDate >= addDaysYMD(today, -1) && eDate <= maxForecastDate) {
+      mode = 'forecast';
+      apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${geo.lat.toFixed(4)}&longitude=${geo.lng.toFixed(4)}&start_date=${queryStart}&end_date=${queryEnd}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&timezone=auto`;
+    } else if (sDate > maxForecastDate || eDate > maxForecastDate) {
+      mode = 'historical-ref';
+      // 使用去年同期真實歷史氣象做參考（若去年同期仍在未來則再退一年）
+      let shift = -1;
+      while (shiftYearYMD(eDate, shift) >= today && shift > -5) shift -= 1;
+      queryStart = shiftYearYMD(sDate, shift);
+      queryEnd = shiftYearYMD(eDate, shift);
+      apiUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${geo.lat.toFixed(4)}&longitude=${geo.lng.toFixed(4)}&start_date=${queryStart}&end_date=${queryEnd}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&timezone=auto`;
+    } else {
+      mode = 'historical';
+      apiUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${geo.lat.toFixed(4)}&longitude=${geo.lng.toFixed(4)}&start_date=${queryStart}&end_date=${queryEnd}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&timezone=auto`;
+    }
+
+    const res = await fetch(apiUrl);
+    if (!res.ok) throw new Error('氣候服務暫時無法回應，請稍後再試');
+    const json = await res.json();
+    const daily = json && json.daily;
+    if (!daily || !Array.isArray(daily.time) || daily.time.length === 0) {
+      throw new Error('查無該日期區間的氣象資料');
+    }
+
+    const days = daily.time.map((dt, idx) => {
+      const displayDate = mode === 'historical-ref' ? addDaysYMD(sDate, idx) : dt;
+      const tMax = Number(daily.temperature_2m_max?.[idx]);
+      const tMin = Number(daily.temperature_2m_min?.[idx]);
+      const rainMm = Number(daily.precipitation_sum?.[idx] || 0);
+      const rainProb = daily.precipitation_probability_max ? Number(daily.precipitation_probability_max[idx]) : null;
+      const wind = Number(daily.wind_speed_10m_max?.[idx] || 0);
+      const wmo = describeWmoWeather(daily.weather_code?.[idx]);
+      return {
+        date: displayDate,
+        sourceDate: dt,
+        tMax: Number.isFinite(tMax) ? Math.round(tMax) : null,
+        tMin: Number.isFinite(tMin) ? Math.round(tMin) : null,
+        rainMm: Number.isFinite(rainMm) ? Number(rainMm.toFixed(1)) : 0,
+        rainProb: Number.isFinite(rainProb) ? Math.round(rainProb) : null,
+        wind: Number.isFinite(wind) ? Math.round(wind) : 0,
+        icon: wmo.icon,
+        desc: wmo.text,
+        isRainy: wmo.rain || rainMm >= 1.5 || (rainProb !== null && rainProb >= 45),
+        isSnowy: wmo.snow,
+      };
+    });
+
+    const validMax = days.map((d) => d.tMax).filter((v) => v !== null);
+    const validMin = days.map((d) => d.tMin).filter((v) => v !== null);
+    const avgMax = validMax.length ? Math.round(validMax.reduce((a, b) => a + b, 0) / validMax.length) : 20;
+    const avgMin = validMin.length ? Math.round(validMin.reduce((a, b) => a + b, 0) / validMin.length) : 14;
+    const highest = validMax.length ? Math.max(...validMax) : avgMax;
+    const lowest = validMin.length ? Math.min(...validMin) : avgMin;
+    const rainyDays = days.filter((d) => d.isRainy).length;
+    const snowyDays = days.filter((d) => d.isSnowy).length;
+    const maxWind = Math.max(0, ...days.map((d) => d.wind || 0));
+
+    const result = {
+      placeLabel: geo.label,
+      startDate: sDate,
+      endDate: eDate,
+      refRange: mode === 'historical-ref' ? `${queryStart}～${queryEnd}` : '',
+      mode,
+      avgMax,
+      avgMin,
+      highest,
+      lowest,
+      rainyDays,
+      snowyDays,
+      maxWind,
+      days,
+    };
+
+    cache[cacheKey] = { fetchedAt: Date.now(), data: result };
+    saveWeatherCache(cache);
+    return result;
+  }
+
+  function buildOutfitRecommendations(w) {
+    const avgTemp = (w.avgMax + w.avgMin) / 2;
+    const swing = w.avgMax - w.avgMin;
+    const items = [];
+
+    if (avgTemp < 8 || w.lowest <= 3) {
+      items.push({ tag: '上身', text: '發熱衣／保暖內層搭配厚毛衣或刷毛大學 T，採洋蔥式穿搭方便進出室內暖氣。' });
+      items.push({ tag: '外套', text: '羽絨外套、長版羊毛大衣或防風保暖厚外套（必備）。' });
+      items.push({ tag: '下身鞋履', text: '加厚長褲、發熱褲襪與保暖防滑鞋；若會遇雪建議穿防水靴與厚襪。' });
+    } else if (avgTemp < 15) {
+      items.push({ tag: '上身', text: '長袖上衣、針織衫或薄毛衣，早晚偏涼可加一件發熱衣打底。' });
+      items.push({ tag: '外套', text: '風衣、輕羽絨、牛仔外套或夾克，方便依早晚溫度穿脫。' });
+      items.push({ tag: '下身鞋履', text: '長褲、長裙搭褲襪與好走的休閒鞋／運動鞋。' });
+    } else if (avgTemp < 22) {
+      items.push({ tag: '上身', text: '薄長袖、襯衫或短袖內搭，白天體感最為舒適宜人。' });
+      items.push({ tag: '外套', text: '薄針織開衫、薄風衣或襯衫式外套，應對清晨與夜間微涼。' });
+      items.push({ tag: '下身鞋履', text: '休閒長褲、牛仔褲或中長裙，搭配透氣好走鞋款。' });
+    } else if (avgTemp < 28) {
+      items.push({ tag: '上身', text: '透氣棉麻短袖、無袖或寬鬆襯衫，淺色系較不吸熱。' });
+      items.push({ tag: '外套', text: '可帶一件極輕薄防曬外套或開衫，室內冷氣房與交通工具很實用。' });
+      items.push({ tag: '下身鞋履', text: '短褲、涼感長褲或洋裝，搭配輕便透氣運動鞋或涼鞋。' });
+    } else {
+      items.push({ tag: '上身', text: '排汗涼感短袖、背心或透氣亞麻衣料，建議多備 1–2 件替換衣物。' });
+      items.push({ tag: '外套', text: 'UV 防曬薄罩衫即可，白天以遮陽降溫為主。' });
+      items.push({ tag: '下身鞋履', text: '透氣短褲／寬褲與通風鞋款，避免悶熱磨腳。' });
+    }
+
+    const extras = [];
+    if (swing >= 8) extras.push(`日夜溫差達 ${swing}°C，務必採洋蔥式穿脫`);
+    if (w.rainyDays > 0) extras.push(`行程中約有 ${w.rainyDays} 天可能降雨，建議攜帶摺疊傘與防水鞋／鞋套`);
+    if (w.snowyDays > 0) extras.push('有降雪機率，請備妥防滑鞋、手套、毛帽與暖暖包');
+    if (w.maxWind >= 28) extras.push(`局部陣風偏強（約 ${w.maxWind} km/h），建議選防風材質外套`);
+    if (w.highest >= 26) extras.push('紫外線較強，建議準備防曬乳、太陽眼鏡、遮陽帽與隨身水壺');
+    if (w.lowest <= 10) extras.push('氣溫較低，建議攜帶圍巾、護唇膏、護手霜與保濕保養品');
+    if (!extras.length) extras.push('整體氣候溫和穩定，帶上好走的鞋與輕便背包即可自在探索！');
+
+    items.push({ tag: '配件提醒', text: extras.join('；') + '。' });
+    return items;
+  }
+
+  async function askGeminiText(promptText, inlineParts = []) {
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) throw new Error('請先至「個人」頁設定你的 Gemini API Key');
+
+    const AI_STUDIO_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+    const VERTEX_EXPRESS_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+    let textModels = [];
+    let useVertex = false;
+    try {
+      const d = await discoverGeminiModels(apiKey);
+      textModels = d.textModels || [];
+    } catch (_) {
+      if (apiKey.startsWith('AQ.')) useVertex = true;
+    }
+    const fallbacks = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
+    const remember = (() => { try { return sessionStorage.getItem('transittrip_working_text_model') || ''; } catch (_) { return ''; } })();
+    const candidates = [];
+    [remember, ...textModels, ...fallbacks].forEach((m) => {
+      if (m && !candidates.includes(m)) candidates.push(m);
+    });
+
+    const baseUrl = useVertex ? VERTEX_EXPRESS_BASE : AI_STUDIO_BASE;
+    const parts = [{ text: promptText }, ...inlineParts];
+    let lastErr = '';
+    for (const modelId of candidates.slice(0, 8)) {
+      try {
+        const res = await callGeminiEndpoint(baseUrl, modelId, apiKey, {
+          contents: [{ role: 'user', parts }],
+        }, useVertex);
+        if (res.ok) {
+          const j = await res.json();
+          const out = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+          if (out) {
+            try { sessionStorage.setItem('transittrip_working_text_model', modelId); } catch (_) {}
+            return out;
+          }
+        } else {
+          const ej = await res.json().catch(() => ({}));
+          lastErr = ej?.error?.message || `HTTP ${res.status}`;
+        }
+      } catch (e) {
+        lastErr = e.message || lastErr;
+      }
+    }
+    throw new Error(lastErr || 'AI 服務暫時無法使用，請稍後再試');
+  }
+
+  function renderTripWeather(root, sub) {
+    const trip = findTrip(sub.tripId);
+    if (!trip) {
+      popView();
+      return;
+    }
+
+    const qPlace = sub.queryPlace || trip.city || trip.country || '東京';
+    const qStart = sub.startDate || trip.startDate;
+    const qEnd = sub.endDate || trip.endDate;
+    const hasAiKey = Boolean(getGeminiApiKey());
+
+    root.innerHTML = `
+      <div>
+        <header class="sub-nav">
+          <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
+          <div class="sub-nav-title">氣候與穿搭</div>
+          <div class="sub-nav-action"></div>
+        </header>
+
+        <div class="trip-sub-pad">
+          <section class="weather-form-card">
+            <div class="form-group">
+              <label class="form-label" for="w-place">查詢地點</label>
+              <input class="form-input" id="w-place" placeholder="例：東京、大阪、京都、台北" value="${escapeHtml(qPlace)}" />
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="w-start">開始日期</label>
+                <input class="form-input" type="date" id="w-start" value="${escapeHtml(qStart)}" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="w-end">結束日期</label>
+                <input class="form-input" type="date" id="w-end" value="${escapeHtml(qEnd)}" min="${escapeHtml(qStart)}" />
+              </div>
+            </div>
+            <button type="button" class="primary-btn" id="btn-fetch-weather">查詢氣候與穿搭推薦</button>
+          </section>
+
+          <div id="weather-result-area">
+            <div class="info-card" style="text-align:center;color:var(--text-2);font-size:13.5px;">
+              正在取得「${escapeHtml(qPlace)}」的氣候資料與穿搭建議...
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('nav-back').addEventListener('click', popView);
+    const placeEl = document.getElementById('w-place');
+    const startEl = document.getElementById('w-start');
+    const endEl = document.getElementById('w-end');
+    const btnEl = document.getElementById('btn-fetch-weather');
+    const areaEl = document.getElementById('weather-result-area');
+
+    startEl.addEventListener('change', () => {
+      endEl.min = startEl.value;
+      if (endEl.value < startEl.value) endEl.value = startEl.value;
+    });
+
+    const loadWeather = async () => {
+      const p = placeEl.value.trim();
+      const s = startEl.value || qStart;
+      const e = endEl.value >= s ? endEl.value : s;
+      if (!p) {
+        showToast('請輸入地點名稱');
+        return;
+      }
+      sub.queryPlace = p;
+      sub.startDate = s;
+      sub.endDate = e;
+      btnEl.disabled = true;
+      btnEl.textContent = '查詢中...';
+      areaEl.innerHTML = `<div class="info-card" style="text-align:center;color:var(--text-2);font-size:13.5px;">正在查詢「${escapeHtml(p)}」的氣候與穿搭整理...</div>`;
+
+      try {
+        const w = await fetchWeatherSummary(p, s, e);
+        const outfit = buildOutfitRecommendations(w);
+        const modeLabel =
+          w.mode === 'forecast' ? '即時天氣預報' :
+          w.mode === 'historical-ref' ? `去年同期氣候參考 (${w.refRange})` :
+          '歷史實測氣候';
+
+        areaEl.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <section class="weather-summary-card">
+              <div class="weather-summary-top">
+                <div>
+                  <div class="weather-place-title">${escapeHtml(w.placeLabel)}</div>
+                  <div class="caption" style="margin-top:2px;">${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天）</div>
+                </div>
+                <span class="weather-mode-pill ${w.mode === 'forecast' ? 'live' : ''}">${escapeHtml(modeLabel)}</span>
+              </div>
+              <div class="weather-metrics-grid">
+                <div class="weather-metric-box">
+                  <div class="weather-metric-val">${w.avgMin}°–${w.avgMax}°C</div>
+                  <div class="weather-metric-lbl">平均日夜溫度</div>
+                </div>
+                <div class="weather-metric-box">
+                  <div class="weather-metric-val">${w.lowest}° / ${w.highest}°C</div>
+                  <div class="weather-metric-lbl">最低 / 最高溫</div>
+                </div>
+                <div class="weather-metric-box">
+                  <div class="weather-metric-val">${w.rainyDays} 天</div>
+                  <div class="weather-metric-lbl">預估降雨天數</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="outfit-card">
+              <div class="outfit-header">
+                <div class="outfit-title">${iconHtml('shirt')}<span>穿搭推薦整理</span></div>
+                ${hasAiKey ? `<button type="button" class="pill-action-btn" id="btn-ai-outfit">${iconHtml('sparkles')}<span>AI 細化建議</span></button>` : ''}
+              </div>
+              <div class="outfit-list">
+                ${outfit.map((o) => `
+                  <div class="outfit-row">
+                    <span class="outfit-tag">${escapeHtml(o.tag)}</span>
+                    <span>${escapeHtml(o.text)}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="outfit-ai-box" id="weather-ai-outfit-box" hidden></div>
+            </section>
+
+            <div class="trip-sub-section-title">每日天氣預覽</div>
+            <div class="weather-daily-list">
+              ${w.days.map((d) => `
+                <div class="weather-day-row">
+                  <div class="weather-day-date">${formatWeekday(d.date)}</div>
+                  <div class="weather-day-desc">
+                    <span>${d.icon}</span>
+                    <span>${escapeHtml(d.desc)}</span>
+                  </div>
+                  <div class="weather-day-temp">
+                    <div>${d.tMin !== null ? d.tMin : '--'}° / ${d.tMax !== null ? d.tMax : '--'}°C</div>
+                    ${d.rainProb !== null ? `<div class="weather-day-rain">降雨 ${d.rainProb}%</div>` : (d.rainMm > 0 ? `<div class="weather-day-rain">${d.rainMm} mm</div>` : '')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+
+        const aiOutfitBtn = document.getElementById('btn-ai-outfit');
+        if (aiOutfitBtn) {
+          aiOutfitBtn.addEventListener('click', async () => {
+            const box = document.getElementById('weather-ai-outfit-box');
+            aiOutfitBtn.disabled = true;
+            box.hidden = false;
+            box.textContent = 'AI 正在依據氣溫與降雨為你整理更貼心的穿搭建議...';
+            try {
+              const summaryPrompt = `請用繁體中文、簡潔條列 4–5 點，針對「${w.placeLabel}」於 ${w.startDate} 至 ${w.endDate}（平均低溫 ${w.avgMin}°C、平均高溫 ${w.avgMax}°C、最低 ${w.lowest}°C、最高 ${w.highest}°C、降雨天數 ${w.rainyDays} 天、最大風速 ${w.maxWind} km/h）提供實用的旅遊穿搭與打包建議（不要用 markdown 標題符號）。`;
+              const text = await askGeminiText(summaryPrompt);
+              box.textContent = text;
+            } catch (err) {
+              box.textContent = `AI 建議暫時無法取得：${err.message}`;
+            } finally {
+              aiOutfitBtn.disabled = false;
+            }
+          });
+        }
+      } catch (err) {
+        areaEl.innerHTML = `<div class="info-card" style="text-align:center;color:var(--danger);font-size:13.5px;">${escapeHtml(err.message || '無法取得氣候資訊')}</div>`;
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = '查詢氣候與穿搭推薦';
+      }
+    };
+
+    btnEl.addEventListener('click', loadWeather);
+    placeEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadWeather();
+    });
+    loadWeather();
+  }
+
+  // ─── 3B. 整趟旅程交通資訊整理 (TripTransportView) ───
+  function getTimelineTransportStops(trip) {
+    const out = [];
+    getSortedDays(trip).forEach((day) => {
+      getSortedStops(day).forEach((stop) => {
+        if (stop.category === '機場' || stop.category === '火車/轉運') {
+          out.push({ day, stop });
+        }
+      });
+    });
+    return out;
+  }
+
+  function transportTypeIcon(type) {
+    const found = TRANSPORT_TYPES.find((t) => t.key === type);
+    return found ? found.icon : 'tram';
+  }
+
+  function renderTripTransport(root, sub) {
+    const trip = findTrip(sub.tripId);
+    if (!trip) {
+      popView();
+      return;
+    }
+    if (!Array.isArray(trip.transports)) trip.transports = [];
+    const tickets = [...trip.transports].sort((a, b) =>
+      `${a.date || ''} ${a.departTime || ''}`.localeCompare(`${b.date || ''} ${b.departTime || ''}`)
+    );
+    const timelineStops = getTimelineTransportStops(trip);
+
+    root.innerHTML = `
+      <div>
+        <header class="sub-nav">
+          <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
+          <div class="sub-nav-title">${escapeHtml(trip.title)} 交通</div>
+          <button type="button" class="sub-nav-action" id="btn-add-transport">新增</button>
+        </header>
+
+        <div class="trip-sub-pad">
+          <div class="trip-sub-section-title">航班・車次・票券整理（${tickets.length}）</div>
+          ${tickets.length === 0 ? `
+            <div class="info-card" style="text-align:center;">
+              <div style="font-size:14.5px;font-weight:650;">尚未登記航班或車次資訊</div>
+              <div class="caption" style="margin:6px 0 12px;">可記錄去回程航班、新幹線、火車、客運或租車資訊，或從行程總覽上傳機票 PDF 自動匯入。</div>
+              <button type="button" class="pill-action-btn primary" id="btn-add-transport-empty">${iconHtml('plus')}<span>新增交通資訊</span></button>
+            </div>
+          ` : tickets.map((tr) => `
+            <article class="ticket-card">
+              <div class="ticket-top">
+                <span class="ticket-type-pill">${iconHtml(transportTypeIcon(tr.type))}<span>${escapeHtml(tr.type || '交通')}</span></span>
+                ${tr.code ? `<span class="ticket-code">${escapeHtml(tr.code)}</span>` : ''}
+              </div>
+              <div class="ticket-route">
+                <div class="ticket-endpoint">
+                  <div class="ticket-place">${escapeHtml(tr.from || tr.title || '出發地')}</div>
+                  <div class="ticket-time">${tr.date ? formatMD(tr.date) : ''}${tr.departTime ? ` ${escapeHtml(tr.departTime)}` : ''}</div>
+                </div>
+                <span class="ticket-arrow">→</span>
+                <div class="ticket-endpoint right">
+                  <div class="ticket-place">${escapeHtml(tr.to || '目的地')}</div>
+                  <div class="ticket-time">${tr.arriveTime ? escapeHtml(tr.arriveTime) : ''}</div>
+                </div>
+              </div>
+              ${(tr.terminalOrSeat || tr.bookingRef) ? `
+                <div class="ticket-meta-row">
+                  ${tr.terminalOrSeat ? `<span class="meta-chip">航廈／座位：${escapeHtml(tr.terminalOrSeat)}</span>` : ''}
+                  ${tr.bookingRef ? `<span class="meta-chip">訂位代號：${escapeHtml(tr.bookingRef)}</span>` : ''}
+                </div>
+              ` : ''}
+              ${tr.notes ? `<div class="caption" style="line-height:1.5;">${escapeHtml(tr.notes)}</div>` : ''}
+              <div class="card-action-row">
+                <div class="card-action-left">
+                  ${tr.from ? `<a class="mini-link-btn" href="${googleMapsUrl({ title: tr.from, address: tr.from }, trip.city)}" target="_blank" rel="noopener noreferrer">出發地地圖</a>` : ''}
+                  ${tr.to ? `<a class="mini-link-btn" href="${googleMapsUrl({ title: tr.to, address: tr.to }, trip.city)}" target="_blank" rel="noopener noreferrer">目的地地圖</a>` : ''}
+                </div>
+                <div class="card-action-right">
+                  <button type="button" class="text-btn" data-edit-tr="${tr.id}" style="font-size:13px;">編輯</button>
+                  <button type="button" class="text-btn" data-del-tr="${tr.id}" style="font-size:13px;color:var(--danger);">刪除</button>
+                </div>
+              </div>
+            </article>
+          `).join('')}
+
+          <div class="trip-sub-section-title" style="margin-top:8px;">行程表中的交通站點（${timelineStops.length}）</div>
+          ${timelineStops.length === 0 ? `
+            <div class="info-card" style="text-align:center;color:var(--text-2);font-size:13px;">
+              行程時間軸中尚無「機場」或「火車/轉運」站點。
+            </div>
+          ` : timelineStops.map(({ day, stop }) => `
+            <button type="button" class="timeline-sync-item" data-jump-day="${day.dayIndex}">
+              <div class="day-badge" style="background:${dayColor(day.dayIndex)};">D${day.dayIndex + 1}</div>
+              <div class="map-stop-info">
+                <div class="map-stop-title">${escapeHtml(stop.title)}</div>
+                <div class="map-stop-sub">${formatMD(day.date)} ${escapeHtml(stop.startTime || '')} · ${escapeHtml(stop.category)}${stop.transitEstimate ? ` · ${escapeHtml(stop.transitEstimate)}` : ''}</div>
+                ${stop.address ? `<div class="caption" style="margin-top:2px;">${escapeHtml(stop.address)}</div>` : ''}
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-add-transport').addEventListener('click', () => openTransportModal(trip, null));
+    const emptyAdd = document.getElementById('btn-add-transport-empty');
+    if (emptyAdd) emptyAdd.addEventListener('click', () => openTransportModal(trip, null));
+
+    root.querySelectorAll('[data-edit-tr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = trip.transports.find((x) => x.id === btn.dataset.editTr);
+        if (item) openTransportModal(trip, item);
+      });
+    });
+    root.querySelectorAll('[data-del-tr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('確定要刪除這筆交通資訊嗎？')) return;
+        trip.transports = trip.transports.filter((x) => x.id !== btn.dataset.delTr);
+        saveState();
+        showToast('已刪除交通資訊');
+        render();
+      });
+    });
+    root.querySelectorAll('[data-jump-day]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pushView({ view: 'timeline', tripId: trip.id, dayIndex: Number(btn.dataset.jumpDay), isEditing: false });
+      });
+    });
+  }
+
+  function openTransportModal(trip, existing) {
+    const isEdit = Boolean(existing);
+    let selectedType = existing ? existing.type : '航班';
+    openModal({
+      title: isEdit ? '編輯交通資訊' : '新增交通資訊',
+      confirmText: isEdit ? '儲存' : '加入',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label">交通類型</label>
+          <div class="cat-grid" style="grid-template-columns:repeat(3,1fr);">
+            ${TRANSPORT_TYPES.map((t) => `
+              <button type="button" class="cat-option ${t.key === selectedType ? 'active' : ''}" data-tr-type="${t.key}">
+                ${iconHtml(t.icon)}
+                <span>${t.key}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-tr-code">班次／車次代號</label>
+            <input class="form-input" id="f-tr-code" placeholder="例：BR198 / のぞみ24" value="${escapeHtml(existing ? existing.code || '' : '')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-tr-date">日期</label>
+            <input class="form-input" type="date" id="f-tr-date" value="${escapeHtml(existing ? existing.date || trip.startDate : trip.startDate)}" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-tr-from">出發地</label>
+            <input class="form-input" id="f-tr-from" placeholder="例：桃園機場 T1" value="${escapeHtml(existing ? existing.from || '' : '')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-tr-to">目的地</label>
+            <input class="form-input" id="f-tr-to" placeholder="例：成田機場 T2" value="${escapeHtml(existing ? existing.to || '' : '')}" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-tr-dep">出發時間</label>
+            <input class="form-input" type="time" id="f-tr-dep" value="${escapeHtml(existing ? existing.departTime || '' : '09:00')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-tr-arr">抵達時間</label>
+            <input class="form-input" type="time" id="f-tr-arr" value="${escapeHtml(existing ? existing.arriveTime || '' : '')}" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-tr-seat">航廈／月台／座位</label>
+            <input class="form-input" id="f-tr-seat" placeholder="例：T2 · 14A" value="${escapeHtml(existing ? existing.terminalOrSeat || '' : '')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-tr-ref">訂位代號</label>
+            <input class="form-input" id="f-tr-ref" placeholder="例：ABC123" value="${escapeHtml(existing ? existing.bookingRef || '' : '')}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-tr-notes">備註</label>
+          <textarea class="form-textarea" id="f-tr-notes" placeholder="行李額度、報到櫃檯、取票方式...">${escapeHtml(existing ? existing.notes || '' : '')}</textarea>
+        </div>
+      `,
+      onMount(el) {
+        el.querySelectorAll('[data-tr-type]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedType = btn.dataset.trType;
+            el.querySelectorAll('[data-tr-type]').forEach((b) => b.classList.toggle('active', b === btn));
+          });
+        });
+      },
+      onConfirm(el) {
+        const from = el.querySelector('#f-tr-from').value.trim();
+        const to = el.querySelector('#f-tr-to').value.trim();
+        const code = el.querySelector('#f-tr-code').value.trim();
+        if (!from && !to && !code) {
+          showToast('請至少填寫出發地、目的地或班次代號');
+          return false;
+        }
+        const record = {
+          id: existing ? existing.id : uid(),
+          type: selectedType,
+          code,
+          from,
+          to,
+          date: el.querySelector('#f-tr-date').value || trip.startDate,
+          departTime: el.querySelector('#f-tr-dep').value || '',
+          arriveTime: el.querySelector('#f-tr-arr').value || '',
+          terminalOrSeat: el.querySelector('#f-tr-seat').value.trim(),
+          bookingRef: el.querySelector('#f-tr-ref').value.trim(),
+          notes: el.querySelector('#f-tr-notes').value.trim(),
+        };
+        if (!Array.isArray(trip.transports)) trip.transports = [];
+        if (isEdit) {
+          const idx = trip.transports.findIndex((x) => x.id === existing.id);
+          if (idx >= 0) trip.transports[idx] = record;
+          showToast('已更新交通資訊');
+        } else {
+          trip.transports.push(record);
+          showToast('已加入交通資訊');
+        }
+        saveState();
+        render();
+        return true;
+      },
+    });
+  }
+
+  // ─── 3C. 整趟旅程住宿地點整理 (TripStayView) ───
+  function getTimelineStayStops(trip) {
+    const out = [];
+    getSortedDays(trip).forEach((day) => {
+      getSortedStops(day).forEach((stop) => {
+        if (stop.category === '住宿') {
+          out.push({ day, stop });
+        }
+      });
+    });
+    return out;
+  }
+
+  function renderTripStay(root, sub) {
+    const trip = findTrip(sub.tripId);
+    if (!trip) {
+      popView();
+      return;
+    }
+    if (!Array.isArray(trip.stays)) trip.stays = [];
+    const stays = [...trip.stays].sort((a, b) => (a.checkIn || '').localeCompare(b.checkIn || ''));
+    const timelineStays = getTimelineStayStops(trip);
+
+    root.innerHTML = `
+      <div>
+        <header class="sub-nav">
+          <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
+          <div class="sub-nav-title">${escapeHtml(trip.title)} 住宿</div>
+          <button type="button" class="sub-nav-action" id="btn-add-stay">新增</button>
+        </header>
+
+        <div class="trip-sub-pad">
+          <div class="trip-sub-section-title">已登記住宿地點（${stays.length}）</div>
+          ${stays.length === 0 ? `
+            <div class="info-card" style="text-align:center;">
+              <div style="font-size:14.5px;font-weight:650;">尚未登記住宿地點</div>
+              <div class="caption" style="margin:6px 0 12px;">可加入整趟旅程的飯店或民宿，包含入住／退房時間、訂單編號與一鍵導航地址。</div>
+              <button type="button" class="pill-action-btn primary" id="btn-add-stay-empty">${iconHtml('plus')}<span>新增住宿地點</span></button>
+            </div>
+          ` : stays.map((st) => {
+            const nights = st.checkIn && st.checkOut ? Math.max(1, diffDaysYMD(st.checkIn, st.checkOut)) : 1;
+            const mapStop = { title: st.name, address: st.address || st.name };
+            return `
+              <article class="stay-card">
+                <div class="stay-top">
+                  <div class="stay-title">${escapeHtml(st.name || '未命名住宿')}</div>
+                  <span class="stay-nights-pill">${nights} 晚</span>
+                </div>
+                <div class="stay-dates-row">
+                  <div class="stay-date-col">
+                    <span class="stay-date-lbl">入住 Check-in</span>
+                    <span class="stay-date-val">${st.checkIn ? formatMD(st.checkIn) : '--'}${st.checkInTime ? ` ${escapeHtml(st.checkInTime)}` : ''}</span>
+                  </div>
+                  <div class="stay-date-col">
+                    <span class="stay-date-lbl">退房 Check-out</span>
+                    <span class="stay-date-val">${st.checkOut ? formatMD(st.checkOut) : '--'}${st.checkOutTime ? ` ${escapeHtml(st.checkOutTime)}` : ''}</span>
+                  </div>
+                </div>
+                ${st.address ? `<div class="caption" style="line-height:1.5;">${escapeHtml(st.address)}</div>` : ''}
+                ${(st.platform || st.bookingRef) ? `
+                  <div class="stay-meta-row">
+                    ${st.platform ? `<span class="meta-chip">平台：${escapeHtml(st.platform)}</span>` : ''}
+                    ${st.bookingRef ? `<span class="meta-chip">訂單編號：${escapeHtml(st.bookingRef)}</span>` : ''}
+                  </div>
+                ` : ''}
+                ${st.notes ? `<div class="caption" style="line-height:1.5;">${escapeHtml(st.notes)}</div>` : ''}
+                <div class="card-action-row">
+                  <div class="card-action-left">
+                    <a class="mini-link-btn" href="${appleMapsUrl(mapStop, trip.city)}" target="_blank" rel="noopener noreferrer">Apple 地圖</a>
+                    <a class="mini-link-btn" href="${googleMapsUrl(mapStop, trip.city)}" target="_blank" rel="noopener noreferrer">Google 地圖</a>
+                  </div>
+                  <div class="card-action-right">
+                    <button type="button" class="text-btn" data-edit-stay="${st.id}" style="font-size:13px;">編輯</button>
+                    <button type="button" class="text-btn" data-del-stay="${st.id}" style="font-size:13px;color:var(--danger);">刪除</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+
+          ${timelineStays.length > 0 ? `
+            <div class="trip-sub-section-title" style="margin-top:8px;">行程表中的住宿站點（${timelineStays.length}）</div>
+            ${timelineStays.map(({ day, stop }) => `
+              <button type="button" class="timeline-sync-item" data-jump-day="${day.dayIndex}">
+                <div class="day-badge" style="background:${dayColor(day.dayIndex)};">D${day.dayIndex + 1}</div>
+                <div class="map-stop-info">
+                  <div class="map-stop-title">${escapeHtml(stop.title)}</div>
+                  <div class="map-stop-sub">${formatMD(day.date)} ${escapeHtml(stop.startTime || '')}${stop.address ? ` · ${escapeHtml(stop.address)}` : ''}</div>
+                </div>
+                ${iconHtml('chevronRight', 'chevron')}
+              </button>
+            `).join('')}
+          ` : ''}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-add-stay').addEventListener('click', () => openStayModal(trip, null));
+    const emptyAdd = document.getElementById('btn-add-stay-empty');
+    if (emptyAdd) emptyAdd.addEventListener('click', () => openStayModal(trip, null));
+
+    root.querySelectorAll('[data-edit-stay]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = trip.stays.find((x) => x.id === btn.dataset.editStay);
+        if (item) openStayModal(trip, item);
+      });
+    });
+    root.querySelectorAll('[data-del-stay]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!confirm('確定要刪除這筆住宿資訊嗎？')) return;
+        trip.stays = trip.stays.filter((x) => x.id !== btn.dataset.delStay);
+        saveState();
+        showToast('已刪除住宿資訊');
+        render();
+      });
+    });
+    root.querySelectorAll('[data-jump-day]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pushView({ view: 'timeline', tripId: trip.id, dayIndex: Number(btn.dataset.jumpDay), isEditing: false });
+      });
+    });
+  }
+
+  function openStayModal(trip, existing) {
+    const isEdit = Boolean(existing);
+    let placeCtrl = null;
+    openModal({
+      title: isEdit ? '編輯住宿地點' : '新增住宿地點',
+      confirmText: isEdit ? '儲存' : '加入',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label" for="f-stay-name">飯店／民宿名稱</label>
+          <input class="form-input" id="f-stay-name" placeholder="例：新宿格拉斯麗飯店" value="${escapeHtml(existing ? existing.name || '' : '')}" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-stay-in">入住日期</label>
+            <input class="form-input" type="date" id="f-stay-in" value="${escapeHtml(existing ? existing.checkIn || trip.startDate : trip.startDate)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-stay-out">退房日期</label>
+            <input class="form-input" type="date" id="f-stay-out" value="${escapeHtml(existing ? existing.checkOut || trip.endDate : trip.endDate)}" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-stay-in-time">入住時間（選填）</label>
+            <input class="form-input" type="time" id="f-stay-in-time" value="${escapeHtml(existing ? existing.checkInTime || '15:00' : '15:00')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-stay-out-time">退房時間（選填）</label>
+            <input class="form-input" type="time" id="f-stay-out-time" value="${escapeHtml(existing ? existing.checkOutTime || '11:00' : '11:00')}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-stay-addr">住宿地址</label>
+          <div class="place-search-wrap">
+            <div class="place-input-box">
+              ${iconHtml('search', 'place-input-icon')}
+              <input class="place-search-input" id="f-stay-addr" autocomplete="off" placeholder="輸入飯店名稱或地址關鍵字搜尋..." value="${escapeHtml(existing ? existing.address || '' : '')}" />
+              <button type="button" class="place-input-clear" id="btn-stay-addr-clear" aria-label="清除地址" ${existing && existing.address ? '' : 'hidden'}>×</button>
+              <button type="button" class="place-search-btn" id="btn-stay-addr-search">搜尋</button>
+            </div>
+            <div class="place-coord-bar" id="stay-coord-bar"></div>
+            <div class="place-suggestions" id="stay-suggestions" hidden></div>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-stay-platform">訂房平台（選填）</label>
+            <input class="form-input" id="f-stay-platform" placeholder="例：Agoda / Booking / 官網" value="${escapeHtml(existing ? existing.platform || '' : '')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-stay-ref">訂單編號（選填）</label>
+            <input class="form-input" id="f-stay-ref" placeholder="例：987654321" value="${escapeHtml(existing ? existing.bookingRef || '' : '')}" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-stay-notes">備註</label>
+          <textarea class="form-textarea" id="f-stay-notes" placeholder="寄放行李、早餐時段、大門密碼...">${escapeHtml(existing ? existing.notes || '' : '')}</textarea>
+        </div>
+      `,
+      onMount(el) {
+        placeCtrl = attachPlaceAutocomplete({
+          trip,
+          titleInput: el.querySelector('#f-stay-name'),
+          addrInput: el.querySelector('#f-stay-addr'),
+          clearBtn: el.querySelector('#btn-stay-addr-clear'),
+          searchBtn: el.querySelector('#btn-stay-addr-search'),
+          coordBar: el.querySelector('#stay-coord-bar'),
+          sugBox: el.querySelector('#stay-suggestions'),
+          initLat: existing && typeof existing.lat === 'number' ? existing.lat : null,
+          initLng: existing && typeof existing.lng === 'number' ? existing.lng : null,
+        });
+      },
+      onConfirm(el) {
+        if (placeCtrl) placeCtrl.cleanup();
+        const name = el.querySelector('#f-stay-name').value.trim();
+        if (!name) {
+          showToast('請輸入飯店或民宿名稱');
+          return false;
+        }
+        const checkIn = el.querySelector('#f-stay-in').value || trip.startDate;
+        const rawOut = el.querySelector('#f-stay-out').value || checkIn;
+        const checkOut = rawOut >= checkIn ? rawOut : checkIn;
+        const coords = placeCtrl ? placeCtrl.getCoords() : { lat: null, lng: null };
+        const record = {
+          id: existing ? existing.id : uid(),
+          name,
+          checkIn,
+          checkOut,
+          checkInTime: el.querySelector('#f-stay-in-time').value || '',
+          checkOutTime: el.querySelector('#f-stay-out-time').value || '',
+          address: el.querySelector('#f-stay-addr').value.trim(),
+          platform: el.querySelector('#f-stay-platform').value.trim(),
+          bookingRef: el.querySelector('#f-stay-ref').value.trim(),
+          notes: el.querySelector('#f-stay-notes').value.trim(),
+          ...(typeof coords.lat === 'number' && typeof coords.lng === 'number' ? { lat: coords.lat, lng: coords.lng } : {}),
+        };
+        if (!Array.isArray(trip.stays)) trip.stays = [];
+        if (isEdit) {
+          const idx = trip.stays.findIndex((x) => x.id === existing.id);
+          if (idx >= 0) trip.stays[idx] = record;
+          showToast('已更新住宿地點');
+        } else {
+          trip.stays.push(record);
+          showToast(`已加入「${name}」`);
+        }
+        saveState();
+        render();
+        return true;
+      },
+    });
+  }
+
+  // ─── 3D. 上傳檔案自動解析並加入景點（支援 TXT / CSV / ICS / JSON / PDF / 截圖圖片） ───
+  function inferStopCategory(text) {
+    const t = String(text || '').toLowerCase();
+    if (/機場|airport|航廈|航班|登機|narita|haneda|kansai|桃園/.test(t)) return '機場';
+    if (/新幹線|車站|捷運|地鐵|火車|巴士|客運|轉乘|轉運|station|jr|express|skyliner|haruka/.test(t)) return '火車/轉運';
+    if (/飯店|酒店|旅館|民宿|入住|退房|check-?in|check-?out|hotel|hostel|inn|ryokan|airbnb/.test(t)) return '住宿';
+    if (/拉麵|餐廳|燒肉|壽司|咖啡|居酒屋|早餐|午餐|晚餐|甜點|下午茶|食堂|麵包|烘焙|美食|cafe|coffee|ramen|sushi|restaurant|bakery/.test(t)) return '餐廳';
+    if (/神社|神宮|寺|公園|塔|展望台|博物館|美術館|樂園|城堡|海灘|溫泉|sky|tower|shrine|temple|museum|park|disney|usj/.test(t)) return '景點';
+    return '地點';
+  }
+
+  function parseCsvRow(line) {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') { cur += '"'; i += 1; }
+        else inQuotes = !inQuotes;
+      } else if ((ch === ',' || ch === '\t') && !inQuotes) {
+        out.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  function parseItineraryLocal(rawText, fileName, trip) {
+    const text = String(rawText || '').replace(/^\uFEFF/, '').trim();
+    const stops = [];
+    const transports = [];
+    const stays = [];
+    if (!text) return { stops, transports, stays };
+    const ext = (fileName || '').toLowerCase().split('.').pop();
+
+    // 1. JSON 檔案
+    if (ext === 'json' || text.startsWith('{') || text.startsWith('[')) {
+      try {
+        const data = JSON.parse(text);
+        const arr = Array.isArray(data) ? data : (Array.isArray(data.stops) ? data.stops : (Array.isArray(data.days) ? data.days : []));
+        if (Array.isArray(data.days)) {
+          data.days.forEach((d, dIdx) => {
+            (d.stops || []).forEach((s) => {
+              if (!s || !s.title) return;
+              stops.push({
+                dayIndex: typeof d.dayIndex === 'number' ? d.dayIndex : dIdx,
+                title: String(s.title).trim(),
+                category: STOP_CATEGORIES.some((c) => c.key === s.category) ? s.category : inferStopCategory(s.title),
+                startTime: /^\d{1,2}:\d{2}$/.test(String(s.startTime || '')) ? String(s.startTime).padStart(5, '0') : '10:00',
+                durationMinutes: Number(s.durationMinutes) > 0 ? Math.round(Number(s.durationMinutes)) : null,
+                address: String(s.address || '').trim(),
+                transitEstimate: String(s.transitEstimate || '').trim(),
+                notes: String(s.notes || '').trim(),
+              });
+            });
+          });
+        } else if (Array.isArray(arr)) {
+          arr.forEach((s) => {
+            const title = String(s.title || s.name || '').trim();
+            if (!title) return;
+            const dIdx = typeof s.dayIndex === 'number' ? s.dayIndex : (Number(s.day) > 0 ? Number(s.day) - 1 : 0);
+            stops.push({
+              dayIndex: Math.max(0, dIdx),
+              title,
+              category: STOP_CATEGORIES.some((c) => c.key === s.category) ? s.category : inferStopCategory(title),
+              startTime: /^\d{1,2}:\d{2}$/.test(String(s.startTime || s.time || '')) ? String(s.startTime || s.time).padStart(5, '0') : '10:00',
+              durationMinutes: Number(s.durationMinutes) > 0 ? Math.round(Number(s.durationMinutes)) : null,
+              address: String(s.address || s.location || '').trim(),
+              transitEstimate: String(s.transitEstimate || '').trim(),
+              notes: String(s.notes || '').trim(),
+            });
+          });
+        }
+        if (stops.length > 0) return { stops, transports, stays };
+      } catch (_) {}
+    }
+
+    // 2. ICS 行事曆檔案
+    if (ext === 'ics' || text.includes('BEGIN:VEVENT')) {
+      const unfolded = text.replace(/\r?\n[ \t]/g, '');
+      const events = unfolded.split('BEGIN:VEVENT').slice(1);
+      events.forEach((ev) => {
+        const block = ev.split('END:VEVENT')[0] || '';
+        const getField = (k) => {
+          const m = block.match(new RegExp(`^${k}(?:;[^:]*)?:(.*)$`, 'mi'));
+          return m ? m[1].replace(/\\n/g, ' ').replace(/\\,/g, ',').trim() : '';
+        };
+        const title = getField('SUMMARY');
+        if (!title) return;
+        const dtStart = getField('DTSTART');
+        const dtEnd = getField('DTEND');
+        let dayIndex = 0;
+        let startTime = '10:00';
+        let durationMinutes = null;
+        const dm = dtStart.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+        if (dm) {
+          const ymd = `${dm[1]}-${dm[2]}-${dm[3]}`;
+          dayIndex = Math.max(0, diffDaysYMD(trip.startDate, ymd));
+          if (dm[4] && dm[5]) startTime = `${dm[4]}:${dm[5]}`;
+          const em = dtEnd.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/);
+          if (em && dm[4] && dm[5]) {
+            const mins = (Number(em[4]) * 60 + Number(em[5])) - (Number(dm[4]) * 60 + Number(dm[5]));
+            if (mins > 0 && mins <= 720) durationMinutes = mins;
+          }
+        }
+        stops.push({
+          dayIndex,
+          title,
+          category: inferStopCategory(title),
+          startTime,
+          durationMinutes,
+          address: getField('LOCATION'),
+          transitEstimate: '',
+          notes: getField('DESCRIPTION').slice(0, 200),
+        });
+      });
+      if (stops.length > 0) return { stops, transports, stays };
+    }
+
+    // 3. CSV 表格檔案
+    if (ext === 'csv' || (text.includes(',') && text.split(/\r?\n/).length >= 2 && /^(day|天|日期|時間|time|標題|景點|title)/i.test(text))) {
+      const lines = text.split(/\r?\n/).filter((l) => l.trim());
+      const header = parseCsvRow(lines[0]).map((h) => h.toLowerCase());
+      const findCol = (pats) => header.findIndex((h) => pats.some((p) => h.includes(p)));
+      const cDay = findCol(['day', '天', '日期', 'date']);
+      const cTime = findCol(['time', '時間', '開始']);
+      const cTitle = findCol(['title', 'name', '景點', '標題', '站點', '地點', '行程']);
+      const cCat = findCol(['cat', '類型', '分類']);
+      const cDur = findCol(['dur', '停留', '分鐘']);
+      const cAddr = findCol(['addr', '地址', '位置', 'location']);
+      const cNote = findCol(['note', '備註', '說明']);
+      if (cTitle >= 0) {
+        lines.slice(1).forEach((ln) => {
+          const cols = parseCsvRow(ln);
+          const title = (cols[cTitle] || '').trim();
+          if (!title) return;
+          let dayIndex = 0;
+          if (cDay >= 0 && cols[cDay]) {
+            const dv = cols[cDay];
+            const ym = dv.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            const dn = dv.match(/(\d+)/);
+            if (ym) {
+              dayIndex = Math.max(0, diffDaysYMD(trip.startDate, `${ym[1]}-${pad2(ym[2])}-${pad2(ym[3])}`));
+            } else if (dn) {
+              dayIndex = Math.max(0, Number(dn[1]) - 1);
+            }
+          }
+          const rawTime = cTime >= 0 ? cols[cTime] : '';
+          const tm = rawTime.match(/(\d{1,2}):(\d{2})/);
+          const startTime = tm ? `${pad2(tm[1])}:${tm[2]}` : '10:00';
+          const rawCat = cCat >= 0 ? cols[cCat] : '';
+          const cat = STOP_CATEGORIES.some((c) => c.key === rawCat) ? rawCat : inferStopCategory(`${title} ${rawCat}`);
+          const rawDur = cDur >= 0 ? parseInt(cols[cDur], 10) : NaN;
+          stops.push({
+            dayIndex,
+            title,
+            category: cat,
+            startTime,
+            durationMinutes: Number.isFinite(rawDur) && rawDur > 0 ? rawDur : null,
+            address: cAddr >= 0 ? cols[cAddr] || '' : '',
+            transitEstimate: '',
+            notes: cNote >= 0 ? cols[cNote] || '' : '',
+          });
+        });
+        if (stops.length > 0) return { stops, transports, stays };
+      }
+    }
+
+    // 4. 一般純文字 / Markdown 行程表解析
+    let currentDayIndex = 0;
+    const lines = text.split(/\r?\n/);
+    lines.forEach((rawLine) => {
+      const line = rawLine.replace(/^[-*•\u2022\s#]+/, '').trim();
+      if (!line) return;
+
+      // 偵測天數標題：Day 2 / D2 / 第 2 天 / 2026/12/04
+      const dayMatch = line.match(/^(?:day|d)\s*(\d{1,2})\b/i) || line.match(/^第\s*(\d{1,2})\s*天/);
+      if (dayMatch) {
+        currentDayIndex = Math.max(0, Number(dayMatch[1]) - 1);
+        const rest = line.replace(dayMatch[0], '').replace(/^[:：\-—–\s]+/, '').trim();
+        if (!rest || /^[\d/.\-()（）週星期一二三四五六日\s]+$/.test(rest)) return;
+      }
+
+      const dateHeading = line.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\b/);
+      if (dateHeading) {
+        const ymd = `${dateHeading[1]}-${pad2(dateHeading[2])}-${pad2(dateHeading[3])}`;
+        const diff = diffDaysYMD(trip.startDate, ymd);
+        if (diff >= 0 && diff <= 30) currentDayIndex = diff;
+        const rest = line.replace(dateHeading[0], '').replace(/^[:：\-—–\s()（）週星期一二三四五六日]+/, '').trim();
+        if (!rest) return;
+      }
+
+      // 偵測時間開頭：09:30 淺草寺 / 10:00-11:30 明治神宮（地址：...）
+      const timeMatch = line.match(/^(\d{1,2})[:：](\d{2})(?:\s*[-~～]\s*(\d{1,2})[:：](\d{2}))?\s*(.+)$/);
+      if (timeMatch) {
+        const h1 = Number(timeMatch[1]);
+        const m1 = Number(timeMatch[2]);
+        if (h1 >= 0 && h1 <= 23 && m1 >= 0 && m1 <= 59) {
+          let dur = null;
+          if (timeMatch[3] && timeMatch[4]) {
+            const diffM = (Number(timeMatch[3]) * 60 + Number(timeMatch[4])) - (h1 * 60 + m1);
+            if (diffM > 0 && diffM <= 720) dur = diffM;
+          }
+          const body = timeMatch[5].trim();
+          const parts = body.split(/\s*[|｜／/]\s*/);
+          const title = parts[0].trim();
+          const address = parts[1] ? parts[1].replace(/^地址[:：]?\s*/, '').trim() : '';
+          const notes = parts.slice(2).join(' · ').trim();
+          if (title) {
+            stops.push({
+              dayIndex: currentDayIndex,
+              title,
+              category: inferStopCategory(title),
+              startTime: `${pad2(h1)}:${pad2(m1)}`,
+              durationMinutes: dur,
+              address,
+              transitEstimate: '',
+              notes,
+            });
+          }
+          return;
+        }
+      }
+
+      // 無時間但用「→」串起的一日景點清單（例：淺草寺 → 晴空塔 → 澀谷 SKY）
+      if (line.includes('→') || line.includes('➜')) {
+        const segs = line.split(/[→➜]/).map((s) => s.trim()).filter(Boolean);
+        segs.forEach((seg, idx) => {
+          stops.push({
+            dayIndex: currentDayIndex,
+            title: seg,
+            category: inferStopCategory(seg),
+            startTime: `${pad2(Math.min(22, 9 + idx * 2))}:00`,
+            durationMinutes: null,
+            address: '',
+            transitEstimate: '',
+            notes: '',
+          });
+        });
+      }
+    });
+
+    return { stops, transports, stays };
+  }
+
+  async function parseItineraryWithGemini({ text, fileBase64, mimeType, trip }) {
+    const totalDays = Math.max(1, (trip.days || []).length);
+    const prompt = `你是一個旅遊行程整理助手。請仔細解析這份檔案／內容，抽取出所有景點站點（stops）、交通票券資訊（transports，例如航班或新幹線車次）、以及住宿資訊（stays）。
+目前行程名稱：「${trip.title}」，城市：「${trip.city || ''}」，起始日：${trip.startDate}，目前共 ${totalDays} 天（dayIndex 從 0 開始代表 D1）。
+
+請只輸出純 JSON（不要 markdown 程式碼區塊、不要任何解釋文字），嚴格符合以下格式：
+{
+  "stops": [
+    {
+      "dayIndex": 0,
+      "title": "景點或餐廳名稱",
+      "category": "機場|火車/轉運|餐廳|景點|住宿|地點|其他",
+      "startTime": "HH:MM",
+      "durationMinutes": null,
+      "address": "地址（沒有就空字串）",
+      "transitEstimate": "交通預估（沒有就空字串）",
+      "notes": "備註（沒有就空字串）"
+    }
+  ],
+  "transports": [
+    {
+      "type": "航班|新幹線・火車|地鐵・公車|客運・接駁|租車・自駕|渡輪・其他",
+      "code": "班次或車次代號",
+      "from": "出發地",
+      "to": "目的地",
+      "date": "YYYY-MM-DD",
+      "departTime": "HH:MM",
+      "arriveTime": "HH:MM",
+      "terminalOrSeat": "航廈或座位",
+      "bookingRef": "訂位代號",
+      "notes": "備註"
+    }
+  ],
+  "stays": [
+    {
+      "name": "飯店名稱",
+      "checkIn": "YYYY-MM-DD",
+      "checkOut": "YYYY-MM-DD",
+      "checkInTime": "15:00",
+      "checkOutTime": "11:00",
+      "address": "地址",
+      "platform": "訂房平台",
+      "bookingRef": "訂單編號",
+      "notes": "備註"
+    }
+  ]
+}
+規則：durationMinutes 若檔案沒明確寫停留時間就填 null；所有文字使用繁體中文。${text ? `\n\n以下是行程內容：\n${text.slice(0, 14000)}` : ''}`;
+
+    const inlineParts = fileBase64 && mimeType
+      ? [{ inlineData: { mimeType, data: fileBase64 } }]
+      : [];
+    const raw = await askGeminiText(prompt, inlineParts);
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    const startBrace = cleaned.indexOf('{');
+    const endBrace = cleaned.lastIndexOf('}');
+    if (startBrace < 0 || endBrace < 0) throw new Error('AI 回傳格式無法解析');
+    const parsed = JSON.parse(cleaned.slice(startBrace, endBrace + 1));
+
+    const stops = (Array.isArray(parsed.stops) ? parsed.stops : []).map((s) => ({
+      dayIndex: Math.max(0, Number(s.dayIndex) || 0),
+      title: String(s.title || '').trim(),
+      category: STOP_CATEGORIES.some((c) => c.key === s.category) ? s.category : inferStopCategory(s.title),
+      startTime: /^\d{1,2}:\d{2}$/.test(String(s.startTime || '')) ? String(s.startTime).padStart(5, '0') : '10:00',
+      durationMinutes: Number(s.durationMinutes) > 0 ? Math.round(Number(s.durationMinutes)) : null,
+      address: String(s.address || '').trim(),
+      transitEstimate: String(s.transitEstimate || '').trim(),
+      notes: String(s.notes || '').trim(),
+    })).filter((s) => s.title);
+
+    const transports = (Array.isArray(parsed.transports) ? parsed.transports : []).map((t) => ({
+      type: TRANSPORT_TYPES.some((x) => x.key === t.type) ? t.type : '航班',
+      code: String(t.code || '').trim(),
+      from: String(t.from || '').trim(),
+      to: String(t.to || '').trim(),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || '')) ? t.date : trip.startDate,
+      departTime: String(t.departTime || '').trim(),
+      arriveTime: String(t.arriveTime || '').trim(),
+      terminalOrSeat: String(t.terminalOrSeat || '').trim(),
+      bookingRef: String(t.bookingRef || '').trim(),
+      notes: String(t.notes || '').trim(),
+    })).filter((t) => t.from || t.to || t.code);
+
+    const stays = (Array.isArray(parsed.stays) ? parsed.stays : []).map((st) => ({
+      name: String(st.name || '').trim(),
+      checkIn: /^\d{4}-\d{2}-\d{2}$/.test(String(st.checkIn || '')) ? st.checkIn : trip.startDate,
+      checkOut: /^\d{4}-\d{2}-\d{2}$/.test(String(st.checkOut || '')) ? st.checkOut : trip.endDate,
+      checkInTime: String(st.checkInTime || '15:00').trim(),
+      checkOutTime: String(st.checkOutTime || '11:00').trim(),
+      address: String(st.address || '').trim(),
+      platform: String(st.platform || '').trim(),
+      bookingRef: String(st.bookingRef || '').trim(),
+      notes: String(st.notes || '').trim(),
+    })).filter((st) => st.name);
+
+    return { stops, transports, stays };
+  }
+
+  function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const idx = dataUrl.indexOf(',');
+        resolve(idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl);
+      };
+      reader.onerror = () => reject(new Error('無法讀取檔案'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function openTripFileImportModal(trip) {
+    const hasAiKey = Boolean(getGeminiApiKey());
+    let selectedFile = null;
+    let parsedResult = null; // { stops, transports, stays }
+    const totalDays = Math.max(1, (trip.days || []).length);
+
+    openModal({
+      title: '上傳檔案自動加入景點',
+      confirmText: '加入行程',
+      bodyHtml: `
+        <div class="form-group">
+          <div class="import-drop-box">
+            ${iconHtml('fileUpload')}
+            <div style="font-size:13.5px;font-weight:650;" id="import-file-name">選擇行程檔案（TXT / CSV / ICS / JSON / PDF / 截圖）</div>
+            <div class="caption">${hasAiKey ? '已連結 Gemini AI：支援 PDF、圖片截圖與自然語言行程表自動辨識' : '支援 TXT / CSV / ICS / JSON 免金鑰直接解析（若需辨識 PDF 或截圖，請先至「個人」設定 Gemini Key）'}</div>
+            <button type="button" class="pill-action-btn primary" id="btn-pick-trip-file" style="margin-top:4px;">選擇檔案</button>
+            <input type="file" id="f-trip-import-file" accept=".txt,.md,.csv,.json,.ics,.pdf,image/*" hidden />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="f-trip-import-text">或直接貼上行程文字（選填）</label>
+          <textarea class="form-textarea" id="f-trip-import-text" style="min-height:84px;" placeholder="例：&#10;Day 1&#10;09:30 淺草寺 | 東京都台東區淺草2-3-1&#10;12:00 一蘭拉麵 淺草店&#10;Day 2&#10;10:00 明治神宮 → 原宿 → 澀谷 SKY"></textarea>
+        </div>
+
+        <button type="button" class="primary-btn" id="btn-run-parse">開始解析內容</button>
+
+        <div id="import-parse-status" class="caption" style="margin-top:10px;text-align:center;" hidden></div>
+        <div id="import-preview-area" hidden></div>
+      `,
+      onMount(el) {
+        const fileInput = el.querySelector('#f-trip-import-file');
+        const pickBtn = el.querySelector('#btn-pick-trip-file');
+        const fileNameEl = el.querySelector('#import-file-name');
+        const textEl = el.querySelector('#f-trip-import-text');
+        const parseBtn = el.querySelector('#btn-run-parse');
+        const statusEl = el.querySelector('#import-parse-status');
+        const previewEl = el.querySelector('#import-preview-area');
+
+        pickBtn.addEventListener('click', () => {
+          fileInput.value = '';
+          fileInput.click();
+        });
+        fileInput.addEventListener('change', (e) => {
+          selectedFile = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+          fileNameEl.textContent = selectedFile ? `已選擇：${selectedFile.name}` : '選擇行程檔案（TXT / CSV / ICS / JSON / PDF / 截圖）';
+        });
+
+        const renderPreview = () => {
+          if (!parsedResult) return;
+          const { stops, transports, stays } = parsedResult;
+          const maxDayNeeded = Math.max(totalDays, ...stops.map((s) => s.dayIndex + 1));
+          const dayOpts = Array.from({ length: maxDayNeeded }, (_, i) =>
+            `<option value="${i}">D${i + 1}${i >= totalDays ? '（自動延伸）' : ''}</option>`
+          ).join('');
+
+          previewEl.hidden = false;
+          previewEl.innerHTML = `
+            <div style="margin-top:14px;">
+              <div style="font-size:13.5px;font-weight:700;margin-bottom:6px;">
+                解析結果：${stops.length} 個景點${transports.length ? ` · ${transports.length} 筆交通` : ''}${stays.length ? ` · ${stays.length} 間住宿` : ''}
+              </div>
+              <div class="import-preview-list">
+                ${stops.map((s, idx) => `
+                  <label class="import-preview-row">
+                    <input type="checkbox" data-imp-stop="${idx}" checked />
+                    <div class="import-preview-body">
+                      <div class="import-preview-top">
+                        <select class="import-day-select" data-imp-day="${idx}">${dayOpts}</select>
+                        <span class="meta-chip">${escapeHtml(s.startTime)}</span>
+                        <span class="meta-chip">${escapeHtml(s.category)}</span>
+                      </div>
+                      <div class="import-preview-title">${escapeHtml(s.title)}</div>
+                      ${(s.address || s.notes) ? `<div class="import-preview-meta">${escapeHtml([s.address, s.notes].filter(Boolean).join(' · '))}</div>` : ''}
+                    </div>
+                  </label>
+                `).join('')}
+                ${transports.map((tr, idx) => `
+                  <label class="import-preview-row">
+                    <input type="checkbox" data-imp-tr="${idx}" checked />
+                    <div class="import-preview-body">
+                      <div class="import-preview-top"><span class="meta-chip">交通 · ${escapeHtml(tr.type)}</span>${tr.code ? `<span class="meta-chip">${escapeHtml(tr.code)}</span>` : ''}</div>
+                      <div class="import-preview-title">${escapeHtml(tr.from || '')} → ${escapeHtml(tr.to || '')}</div>
+                      <div class="import-preview-meta">${escapeHtml([tr.date, tr.departTime, tr.bookingRef].filter(Boolean).join(' · '))}</div>
+                    </div>
+                  </label>
+                `).join('')}
+                ${stays.map((st, idx) => `
+                  <label class="import-preview-row">
+                    <input type="checkbox" data-imp-stay="${idx}" checked />
+                    <div class="import-preview-body">
+                      <div class="import-preview-top"><span class="meta-chip">住宿</span><span class="meta-chip">${escapeHtml(st.checkIn)}–${escapeHtml(st.checkOut)}</span></div>
+                      <div class="import-preview-title">${escapeHtml(st.name)}</div>
+                      ${st.address ? `<div class="import-preview-meta">${escapeHtml(st.address)}</div>` : ''}
+                    </div>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          `;
+          // 同步每個景點的預設天數下拉選單
+          stops.forEach((s, idx) => {
+            const sel = previewEl.querySelector(`[data-imp-day="${idx}"]`);
+            if (sel) sel.value = String(s.dayIndex);
+          });
+        };
+
+        parseBtn.addEventListener('click', async () => {
+          const pasted = textEl.value.trim();
+          if (!selectedFile && !pasted) {
+            showToast('請先選擇檔案，或貼上行程文字');
+            return;
+          }
+          parseBtn.disabled = true;
+          parseBtn.textContent = '解析中...';
+          statusEl.hidden = false;
+          statusEl.textContent = '正在分析檔案內容...';
+          previewEl.hidden = true;
+          parsedResult = null;
+
+          try {
+            const isPdf = selectedFile && (selectedFile.type === 'application/pdf' || /\.pdf$/i.test(selectedFile.name));
+            const isImg = selectedFile && selectedFile.type.startsWith('image/');
+
+            if (isPdf || isImg) {
+              if (!hasAiKey) {
+                throw new Error('辨識 PDF 或截圖圖片需要 Gemini API Key，請先至「個人 → AI 功能設定」填入免費金鑰（或改上傳 TXT / CSV / ICS 檔案）');
+              }
+              statusEl.textContent = 'AI 正在讀取圖片／PDF 行程內容...';
+              let b64 = '';
+              let mime = selectedFile.type || (isPdf ? 'application/pdf' : 'image/jpeg');
+              if (isImg) {
+                const compressed = await compressImageFile(selectedFile, 1600, 1600, 0.85);
+                b64 = compressed.split(',')[1] || '';
+                mime = 'image/jpeg';
+              } else {
+                if (selectedFile.size > 12 * 1024 * 1024) throw new Error('PDF 檔案過大（請小於 12 MB）');
+                b64 = await readFileAsBase64(selectedFile);
+              }
+              parsedResult = await parseItineraryWithGemini({ text: pasted, fileBase64: b64, mimeType: mime, trip });
+            } else {
+              let rawText = pasted;
+              if (selectedFile) {
+                const fileText = await selectedFile.text();
+                rawText = [fileText, pasted].filter(Boolean).join('\n');
+              }
+              if (hasAiKey && !/\.ics$/i.test(selectedFile?.name || '')) {
+                try {
+                  statusEl.textContent = 'AI 正在智慧解析行程表...';
+                  parsedResult = await parseItineraryWithGemini({ text: rawText, trip });
+                } catch (_) {
+                  statusEl.textContent = '改用內建行程解析器...';
+                  parsedResult = parseItineraryLocal(rawText, selectedFile?.name || '', trip);
+                }
+              } else {
+                parsedResult = parseItineraryLocal(rawText, selectedFile?.name || '', trip);
+              }
+            }
+
+            const totalFound = (parsedResult.stops?.length || 0) + (parsedResult.transports?.length || 0) + (parsedResult.stays?.length || 0);
+            if (totalFound === 0) {
+              statusEl.textContent = '未偵測到可加入的景點，請確認檔案格式（例：每行含「09:30 景點名」或 CSV 欄位）或設定 Gemini Key 以解析自由格式文字。';
+              parsedResult = null;
+            } else {
+              statusEl.textContent = '解析完成！請勾選要加入的項目，再點右上角「加入行程」。';
+              renderPreview();
+            }
+          } catch (err) {
+            statusEl.textContent = err.message || '解析失敗';
+            showToast(err.message || '解析失敗');
+          } finally {
+            parseBtn.disabled = false;
+            parseBtn.textContent = '重新解析';
+          }
+        });
+      },
+      onConfirm(el) {
+        if (!parsedResult) {
+          showToast('請先點「開始解析內容」預覽要加入的景點');
+          return false;
+        }
+        const chosenStops = [];
+        parsedResult.stops.forEach((s, idx) => {
+          const cb = el.querySelector(`[data-imp-stop="${idx}"]`);
+          const sel = el.querySelector(`[data-imp-day="${idx}"]`);
+          if (cb && cb.checked) {
+            chosenStops.push({ ...s, dayIndex: sel ? Number(sel.value) : s.dayIndex });
+          }
+        });
+        const chosenTransports = parsedResult.transports.filter((_, idx) => {
+          const cb = el.querySelector(`[data-imp-tr="${idx}"]`);
+          return cb && cb.checked;
+        });
+        const chosenStays = parsedResult.stays.filter((_, idx) => {
+          const cb = el.querySelector(`[data-imp-stay="${idx}"]`);
+          return cb && cb.checked;
+        });
+
+        if (chosenStops.length === 0 && chosenTransports.length === 0 && chosenStays.length === 0) {
+          showToast('請至少勾選一筆項目');
+          return false;
+        }
+
+        // 若匯入的天數超過目前行程天數，自動延伸天數與結束日
+        const maxDayIdx = chosenStops.reduce((m, s) => Math.max(m, s.dayIndex), (trip.days?.length || 1) - 1);
+        const days = getSortedDays(trip);
+        while (days.length <= maxDayIdx) {
+          const idx = days.length;
+          days.push({ id: uid(), dayIndex: idx, date: addDaysYMD(trip.startDate, idx), stops: [] });
+        }
+        trip.days = days;
+        const lastDate = days[days.length - 1].date;
+        if (lastDate > trip.endDate) trip.endDate = lastDate;
+
+        chosenStops.forEach((s) => {
+          const targetDay = trip.days.find((d) => d.dayIndex === s.dayIndex) || trip.days[0];
+          targetDay.stops.push({
+            id: uid(),
+            title: s.title,
+            category: s.category,
+            startTime: s.startTime || '10:00',
+            durationMinutes: s.durationMinutes,
+            address: s.address || '',
+            transitEstimate: s.transitEstimate || '',
+            notes: s.notes || '',
+          });
+        });
+
+        if (chosenTransports.length > 0) {
+          if (!Array.isArray(trip.transports)) trip.transports = [];
+          chosenTransports.forEach((tr) => trip.transports.push({ ...tr, id: uid() }));
+        }
+        if (chosenStays.length > 0) {
+          if (!Array.isArray(trip.stays)) trip.stays = [];
+          chosenStays.forEach((st) => trip.stays.push({ ...st, id: uid() }));
+        }
+
+        saveState();
+        const parts = [];
+        if (chosenStops.length) parts.push(`${chosenStops.length} 個景點`);
+        if (chosenTransports.length) parts.push(`${chosenTransports.length} 筆交通`);
+        if (chosenStays.length) parts.push(`${chosenStays.length} 間住宿`);
+        showToast(`已成功加入 ${parts.join('、')}`);
+        render();
+        return true;
+      },
     });
   }
 
@@ -2272,27 +3870,27 @@ Strict style rules:
     return count > 0 ? { lat: sumLat / count, lng: sumLng / count } : null;
   }
 
-  function formatPhotonResult(feature) {
-    const props = (feature && feature.properties) || {};
-    const coords = (feature && feature.geometry && feature.geometry.coordinates) || [];
-    const lng = Number(coords[0]);
-    const lat = Number(coords[1]);
+  function formatArcGisResult(cand) {
+    if (!cand || !cand.location) return null;
+    const score = Number(cand.score || 0);
+    if (score < 78) return null;
+    const lat = Number(cand.location.y);
+    const lng = Number(cand.location.x);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    const title = String(props.name || props.street || props.district || props.city || '').trim();
-    const parts = [];
-    [props.country, props.state, props.city, props.county, props.district, props.locality, props.street, props.housenumber].forEach((p) => {
-      const s = String(p || '').trim();
-      if (s && !parts.includes(s)) parts.push(s);
-    });
-    const subtitle = parts.join(' ');
-    if (!title && !subtitle) return null;
+    const attrs = cand.attributes || {};
+    const addrType = String(attrs.Addr_type || '');
+    const title = String(attrs.PlaceName || cand.address || '').trim();
+    const addr = String(attrs.Place_addr || cand.address || '').trim();
+    if (!title && !addr) return null;
     return {
-      title: title || subtitle,
-      subtitle: subtitle && subtitle !== title ? subtitle : '',
-      address: subtitle || title,
+      title: title || addr,
+      subtitle: addr && addr !== title ? addr : '',
+      address: addr || title,
       lat,
       lng,
-      source: 'photon',
+      score,
+      addrType,
+      source: 'ArcGIS',
     };
   }
 
@@ -2312,34 +3910,96 @@ Strict style rules:
       address: rawDisplay || title,
       lat,
       lng,
-      source: 'nominatim',
+      score: 90,
+      addrType: item.addresstype || item.type || '',
+      source: 'OSM',
     };
   }
 
-  async function fetchPhotonSuggestions(query, bias, signal) {
+  async function fetchArcGisSuggestions(query, bias, iso3, signal) {
     try {
-      let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6`;
-      if (bias) url += `&lat=${bias.lat.toFixed(4)}&lon=${bias.lng.toFixed(4)}`;
-      const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+      const params = new URLSearchParams({
+        SingleLine: query,
+        maxLocations: '6',
+        outFields: 'PlaceName,Place_addr,Addr_type,City,Region',
+        forStorage: 'false',
+        f: 'json',
+      });
+      if (bias) params.set('location', `${bias.lng.toFixed(4)},${bias.lat.toFixed(4)}`);
+      if (iso3) params.set('sourceCountry', iso3);
+      const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?${params.toString()}`;
+      const res = await fetch(url, { signal });
       if (!res.ok) return [];
       const data = await res.json();
-      return (data && Array.isArray(data.features) ? data.features : [])
-        .map(formatPhotonResult)
+      const raw = (data && Array.isArray(data.candidates) ? data.candidates : [])
+        .map(formatArcGisResult)
         .filter(Boolean);
+      // 若有精準 POI / 門牌地址，過濾掉純行政區層級的泛泛匹配
+      const specific = raw.filter((r) => !['Locality', 'Subadmin', 'Admin', 'Postal'].includes(r.addrType));
+      return specific.length > 0 ? specific : raw.filter((r) => r.score >= 92);
     } catch (_) {
       return [];
     }
   }
 
-  async function fetchNominatimSuggestions(query, signal) {
+  async function fetchNominatimSuggestions(query, iso2, bias, signal) {
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=zh-TW,zh,ja,en&limit=6&q=${encodeURIComponent(query)}`;
+      const params = new URLSearchParams({
+        format: 'jsonv2',
+        addressdetails: '1',
+        'accept-language': 'zh-TW,ja,en',
+        limit: '6',
+        q: query,
+      });
+      if (iso2) params.set('countrycodes', iso2.toLowerCase());
+      if (bias) {
+        const d = 0.6;
+        params.set('viewbox', `${(bias.lng - d).toFixed(4)},${(bias.lat + d).toFixed(4)},${(bias.lng + d).toFixed(4)},${(bias.lat - d).toFixed(4)}`);
+      }
+      const url = `https://nominatim.openstreetmap.org/search?${params.toString()}`;
       const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
       if (!res.ok) return [];
       const data = await res.json();
       return (Array.isArray(data) ? data : [])
         .map(formatNominatimResult)
         .filter(Boolean);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function fetchGeoapifySuggestions(query, apiKey, iso2, bias, signal) {
+    try {
+      const params = new URLSearchParams({
+        text: query,
+        lang: 'zh',
+        limit: '6',
+        apiKey,
+      });
+      if (iso2) params.set('filter', `countrycode:${iso2.toLowerCase()}`);
+      if (bias) params.set('bias', `proximity:${bias.lng.toFixed(4)},${bias.lat.toFixed(4)}`);
+      const url = `https://api.geoapify.com/v1/geocode/autocomplete?${params.toString()}`;
+      const res = await fetch(url, { signal });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data && Array.isArray(data.features) ? data.features : []).map((f) => {
+        const p = f.properties || {};
+        const coords = (f.geometry && f.geometry.coordinates) || [];
+        const lng = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        const title = String(p.name || p.address_line1 || p.formatted || '').trim();
+        const sub = String(p.address_line2 || p.formatted || '').trim();
+        return {
+          title,
+          subtitle: sub && sub !== title ? sub : '',
+          address: String(p.formatted || title).trim(),
+          lat,
+          lng,
+          score: 98,
+          source: 'Geoapify',
+        };
+      }).filter(Boolean);
     } catch (_) {
       return [];
     }
@@ -2439,27 +4099,36 @@ Strict style rules:
     if (query.length < 2) return [];
     const bias = getTripBiasCoords(trip);
     const cfg = getMapConfig();
+    const iso2 = resolveCountryCode((trip && (trip.country || trip.city)) || '');
+    const iso3 = iso2 ? (ISO2_TO_ISO3[iso2] || '') : '';
 
     // 1. 若使用者設定 Google Maps API Key，優先嘗試 Google Places Autocomplete
     if (cfg.provider === 'google' && cfg.googleApiKey) {
       const gList = await fetchGooglePlacesSuggestions(query, cfg.googleApiKey, bias);
-      if (gList.length > 0) return gList;
+      if (gList.length > 0) return gList.map((x) => ({ ...x, source: 'Google' }));
     }
 
-    // 2. 若使用者設定 Mapbox Token，優先用 Mapbox Geocoding
+    // 2. 若使用者填入 Geoapify 免費 Key（每日 3,000 次免信用卡），優先使用
+    if (cfg.geoapifyKey) {
+      const geoList = await fetchGeoapifySuggestions(query, cfg.geoapifyKey, iso2, bias, signal);
+      if (geoList.length > 0) return geoList;
+    }
+
+    // 3. 若使用者設定 Mapbox Token，優先用 Mapbox Geocoding
     if (cfg.provider === 'mapbox' && cfg.mapboxToken) {
       const mbList = await fetchMapboxSuggestions(query, cfg.mapboxToken, bias, signal);
-      if (mbList.length > 0) return mbList;
+      if (mbList.length > 0) return mbList.map((x) => ({ ...x, source: 'Mapbox' }));
     }
 
-    // 3. 預設免費免 Key：並行查詢 OpenStreetMap Nominatim + Photon（支援中文店名、日本景點與全球地址）
-    const hasCjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(query);
-    const runFreeSearch = async (q) => {
-      const [nom, pho] = await Promise.all([
-        fetchNominatimSuggestions(q, signal),
-        fetchPhotonSuggestions(q, bias, signal),
+    // 4. 預設免費免 Key：ArcGIS 全球商用地點服務 ＋ 國家／區域鎖定 OpenStreetMap Nominatim（移除誤搜率高的 Photon）
+    const city = String((trip && trip.city) || '').trim();
+    const qTokens = query.toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
+    const runScopedSearch = async (q, useCountryScope = true) => {
+      const [arc, nom] = await Promise.all([
+        fetchArcGisSuggestions(q, bias, useCountryScope ? iso3 : '', signal),
+        fetchNominatimSuggestions(q, useCountryScope ? iso2 : '', bias, signal),
       ]);
-      const combined = hasCjk ? [...nom, ...pho] : [...pho, ...nom];
+      const combined = [...arc, ...nom];
       const deduped = [];
       combined.forEach((item) => {
         const dup = deduped.some((existing) => {
@@ -2470,31 +4139,191 @@ Strict style rules:
         if (!dup) deduped.push(item);
       });
 
-      // 若旅程有城市或座標，優先把同區域結果往前排
-      const hintCity = String((trip && (trip.city || trip.country)) || '').trim().toLowerCase();
-      if (bias || hintCity) {
-        deduped.sort((a, b) => {
-          const score = (x) => {
-            let s = 0;
-            if (hintCity && `${x.title} ${x.subtitle} ${x.address}`.toLowerCase().includes(hintCity)) s += 2;
-            if (bias) {
-              const dist = Math.hypot(x.lat - bias.lat, x.lng - bias.lng);
-              if (dist < 0.5) s += 3;
-              else if (dist < 2.0) s += 1.5;
-            }
-            return s;
-          };
-          return score(b) - score(a);
-        });
-      }
+      const hintCity = city.toLowerCase();
+      deduped.sort((a, b) => {
+        const scoreOf = (x) => {
+          let s = 0;
+          const hay = `${x.title} ${x.subtitle} ${x.address}`.toLowerCase();
+          if (hay.includes(query.toLowerCase())) s += 5;
+          qTokens.forEach((tk) => { if (hay.includes(tk)) s += 2; });
+          if (x.source === 'ArcGIS' && x.score >= 95) s += 2.5;
+          if (hintCity && hay.includes(hintCity)) s += 2.5;
+          if (bias) {
+            const dist = Math.hypot(x.lat - bias.lat, x.lng - bias.lng);
+            if (dist < 0.4) s += 3.5;
+            else if (dist < 1.5) s += 1.5;
+          }
+          return s;
+        };
+        return scoreOf(b) - scoreOf(a);
+      });
       return deduped.slice(0, 6);
     };
 
-    let results = await runFreeSearch(query);
-    if (results.length === 0 && trip && trip.city && !query.includes(trip.city)) {
-      results = await runFreeSearch(`${query} ${trip.city}`);
+    // 若查詢未包含行程城市，同步嘗試「城市＋關鍵字」（解決如「晴空塔」需配「東京」才命中的問題）
+    let results = await runScopedSearch(query, true);
+    if (city && !query.includes(city)) {
+      const hasStrong = results.some((r) => `${r.title} ${r.address}`.toLowerCase().includes(query.toLowerCase()));
+      if (results.length < 3 || !hasStrong) {
+        const cityResults = await runScopedSearch(`${city} ${query}`, true);
+        cityResults.forEach((item) => {
+          const dup = results.some((e) => Math.abs(e.lat - item.lat) < 0.0008 && Math.abs(e.lng - item.lng) < 0.0008);
+          if (!dup) results.push(item);
+        });
+      }
     }
-    return results;
+    // 若國家範圍內仍查無結果（例如使用者在東京行程查台灣桃園機場），自動放寬至全球搜尋
+    if (results.length === 0 && (iso2 || iso3)) {
+      results = await runScopedSearch(query, false);
+    }
+    return results.slice(0, 6);
+  }
+
+  function attachPlaceAutocomplete({ trip, titleInput, addrInput, clearBtn, searchBtn, coordBar, sugBox, initLat, initLng }) {
+    let selectedLat = typeof initLat === 'number' ? initLat : null;
+    let selectedLng = typeof initLng === 'number' ? initLng : null;
+    let searchTimer = null;
+    let searchController = null;
+    let searchSeq = 0;
+
+    const renderCoordBar = () => {
+      if (typeof selectedLat === 'number' && typeof selectedLng === 'number') {
+        coordBar.innerHTML = `<span class="place-coord-badge">${iconHtml('checkCircle')}<span>已鎖定地圖座標（${selectedLat.toFixed(4)}, ${selectedLng.toFixed(4)}）</span></span><button type="button" class="text-btn" data-clear-coord style="font-size:11.5px;">清除定位</button>`;
+        const clearCoordBtn = coordBar.querySelector('[data-clear-coord]');
+        if (clearCoordBtn) {
+          clearCoordBtn.addEventListener('click', () => {
+            selectedLat = null;
+            selectedLng = null;
+            renderCoordBar();
+          });
+        }
+      } else {
+        coordBar.innerHTML = '<span>輸入關鍵字自動搜尋 ArcGIS／OSM 地點，點選即可帶入地址與精準座標</span>';
+      }
+    };
+    renderCoordBar();
+
+    const runPlaceSearch = async (immediate = false) => {
+      const q = addrInput.value.trim();
+      if (q.length < 2) {
+        if (immediate) showToast('請輸入至少 2 個字的地點關鍵字');
+        sugBox.hidden = true;
+        sugBox.innerHTML = '';
+        return;
+      }
+      if (searchController) {
+        try { searchController.abort(); } catch (_) {}
+      }
+      searchController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const seq = ++searchSeq;
+
+      sugBox.hidden = false;
+      sugBox.innerHTML = '<div class="place-sug-status">正在搜尋地圖地點...</div>';
+
+      const list = await searchPlacesAutocomplete(q, trip, searchController ? searchController.signal : undefined);
+      if (seq !== searchSeq) return;
+
+      if (!list.length) {
+        sugBox.innerHTML = '<div class="place-sug-status">找不到相符地點，建議加上城市／區名（例：新宿 一蘭），或保留手動輸入</div>';
+        return;
+      }
+
+      sugBox.innerHTML = list.map((item, idx) => `
+        <button type="button" class="place-sug-item" data-place-idx="${idx}">
+          <span class="place-sug-icon">${iconHtml('mappin')}</span>
+          <span class="place-sug-text">
+            <span class="place-sug-head">
+              <span class="place-sug-title">${escapeHtml(item.title)}</span>
+              ${item.source ? `<span class="place-sug-src">${escapeHtml(item.source)}</span>` : ''}
+            </span>
+            ${item.subtitle ? `<span class="place-sug-sub">${escapeHtml(item.subtitle)}</span>` : ''}
+          </span>
+        </button>
+      `).join('');
+
+      sugBox.querySelectorAll('[data-place-idx]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const picked = list[Number(btn.dataset.placeIdx)];
+          if (!picked) return;
+          if (titleInput && !titleInput.value.trim() && picked.title) {
+            titleInput.value = picked.title;
+          }
+          addrInput.value = picked.address || picked.title;
+          if (clearBtn) clearBtn.hidden = !addrInput.value.trim();
+          sugBox.hidden = true;
+          sugBox.innerHTML = '';
+
+          if (typeof picked.lat === 'number' && typeof picked.lng === 'number') {
+            selectedLat = picked.lat;
+            selectedLng = picked.lng;
+            renderCoordBar();
+            showToast(`已選取「${picked.title}」並鎖定座標`);
+          } else if (picked.placeId) {
+            const resolved = await resolveGooglePlaceCoords(picked.placeId);
+            if (resolved) {
+              selectedLat = resolved.lat;
+              selectedLng = resolved.lng;
+              if (resolved.address) addrInput.value = resolved.address;
+              renderCoordBar();
+              showToast(`已選取「${picked.title}」並鎖定座標`);
+            }
+          }
+        });
+      });
+    };
+
+    addrInput.addEventListener('input', () => {
+      const val = addrInput.value.trim();
+      if (clearBtn) clearBtn.hidden = !val;
+      selectedLat = null;
+      selectedLng = null;
+      renderCoordBar();
+      clearTimeout(searchTimer);
+      if (val.length < 2) {
+        sugBox.hidden = true;
+        sugBox.innerHTML = '';
+        return;
+      }
+      searchTimer = setTimeout(() => runPlaceSearch(false), 380);
+    });
+
+    addrInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(searchTimer);
+        runPlaceSearch(true);
+      }
+    });
+
+    if (searchBtn) {
+      searchBtn.addEventListener('click', () => {
+        clearTimeout(searchTimer);
+        runPlaceSearch(true);
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        addrInput.value = '';
+        clearBtn.hidden = true;
+        selectedLat = null;
+        selectedLng = null;
+        renderCoordBar();
+        sugBox.hidden = true;
+        sugBox.innerHTML = '';
+        addrInput.focus();
+      });
+    }
+
+    return {
+      getCoords: () => ({ lat: selectedLat, lng: selectedLng }),
+      cleanup: () => {
+        clearTimeout(searchTimer);
+        if (searchController) {
+          try { searchController.abort(); } catch (_) {}
+        }
+      },
+    };
   }
 
   function openStopModal(trip, day, existingStop) {
@@ -2502,11 +4331,7 @@ Strict style rules:
     let selectedCat = existingStop ? existingStop.category : '景點';
     const rawInitDur = existingStop ? Number(existingStop.durationMinutes) : NaN;
     let duration = Number.isFinite(rawInitDur) && rawInitDur > 0 ? Math.round(rawInitDur) : null;
-    let selectedLat = existingStop && typeof existingStop.lat === 'number' ? existingStop.lat : null;
-    let selectedLng = existingStop && typeof existingStop.lng === 'number' ? existingStop.lng : null;
-    let searchTimer = null;
-    let searchController = null;
-    let searchSeq = 0;
+    let placeCtrl = null;
 
     openModal({
       title: isEdit ? `編輯景點（D${day.dayIndex + 1}）` : `新增景點（D${day.dayIndex + 1}）`,
@@ -2556,11 +4381,7 @@ Strict style rules:
               <button type="button" class="place-input-clear" id="btn-addr-clear" aria-label="清除地址" ${existingStop && existingStop.address ? '' : 'hidden'}>×</button>
               <button type="button" class="place-search-btn" id="btn-addr-search">搜尋</button>
             </div>
-            <div class="place-coord-bar" id="place-coord-bar">
-              ${typeof selectedLat === 'number' && typeof selectedLng === 'number'
-                ? `<span class="place-coord-badge">${iconHtml('checkCircle')}<span>已鎖定地圖座標</span></span><button type="button" class="text-btn" id="btn-clear-coord" style="font-size:11.5px;">清除定位</button>`
-                : '<span>輸入關鍵字會自動在地圖搜尋候選地點，點選即可帶入地址與座標</span>'}
-            </div>
+            <div class="place-coord-bar" id="place-coord-bar"></div>
             <div class="place-suggestions" id="place-suggestions" hidden></div>
           </div>
         </div>
@@ -2614,142 +4435,23 @@ Strict style rules:
           syncDurUi(true);
         });
 
-        // 地點關鍵字即時搜尋
-        const titleInput = el.querySelector('#f-stop-title');
-        const addrInput = el.querySelector('#f-stop-addr');
-        const addrClear = el.querySelector('#btn-addr-clear');
-        const addrSearchBtn = el.querySelector('#btn-addr-search');
-        const coordBar = el.querySelector('#place-coord-bar');
-        const sugBox = el.querySelector('#place-suggestions');
-
-        const renderCoordBar = () => {
-          if (typeof selectedLat === 'number' && typeof selectedLng === 'number') {
-            coordBar.innerHTML = `<span class="place-coord-badge">${iconHtml('checkCircle')}<span>已鎖定地圖座標（${selectedLat.toFixed(4)}, ${selectedLng.toFixed(4)}）</span></span><button type="button" class="text-btn" id="btn-clear-coord" style="font-size:11.5px;">清除定位</button>`;
-            const clearCoordBtn = coordBar.querySelector('#btn-clear-coord');
-            if (clearCoordBtn) {
-              clearCoordBtn.addEventListener('click', () => {
-                selectedLat = null;
-                selectedLng = null;
-                renderCoordBar();
-              });
-            }
-          } else {
-            coordBar.innerHTML = '<span>輸入關鍵字會自動在地圖搜尋候選地點，點選即可帶入地址與座標</span>';
-          }
-        };
-        renderCoordBar();
-
-        const runPlaceSearch = async (immediate = false) => {
-          const q = addrInput.value.trim();
-          if (q.length < 2) {
-            if (immediate) showToast('請輸入至少 2 個字的地點關鍵字');
-            sugBox.hidden = true;
-            sugBox.innerHTML = '';
-            return;
-          }
-          if (searchController) {
-            try { searchController.abort(); } catch (_) {}
-          }
-          searchController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-          const seq = ++searchSeq;
-
-          sugBox.hidden = false;
-          sugBox.innerHTML = '<div class="place-sug-status">正在搜尋地圖地點...</div>';
-
-          const list = await searchPlacesAutocomplete(q, trip, searchController ? searchController.signal : undefined);
-          if (seq !== searchSeq) return;
-
-          if (!list.length) {
-            sugBox.innerHTML = '<div class="place-sug-status">找不到相符地點，可加上城市名重試，或直接保留手動輸入的地址</div>';
-            return;
-          }
-
-          sugBox.innerHTML = list.map((item, idx) => `
-            <button type="button" class="place-sug-item" data-place-idx="${idx}">
-              <span class="place-sug-icon">${iconHtml('mappin')}</span>
-              <span class="place-sug-text">
-                <span class="place-sug-title">${escapeHtml(item.title)}</span>
-                ${item.subtitle ? `<span class="place-sug-sub">${escapeHtml(item.subtitle)}</span>` : ''}
-              </span>
-            </button>
-          `).join('');
-
-          sugBox.querySelectorAll('[data-place-idx]').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-              const picked = list[Number(btn.dataset.placeIdx)];
-              if (!picked) return;
-              if (!titleInput.value.trim() && picked.title) {
-                titleInput.value = picked.title;
-              }
-              addrInput.value = picked.address || picked.title;
-              addrClear.hidden = !addrInput.value.trim();
-              sugBox.hidden = true;
-              sugBox.innerHTML = '';
-
-              if (typeof picked.lat === 'number' && typeof picked.lng === 'number') {
-                selectedLat = picked.lat;
-                selectedLng = picked.lng;
-                renderCoordBar();
-                showToast(`已選取「${picked.title}」並鎖定座標`);
-              } else if (picked.placeId) {
-                const resolved = await resolveGooglePlaceCoords(picked.placeId);
-                if (resolved) {
-                  selectedLat = resolved.lat;
-                  selectedLng = resolved.lng;
-                  if (resolved.address) addrInput.value = resolved.address;
-                  renderCoordBar();
-                  showToast(`已選取「${picked.title}」並鎖定座標`);
-                }
-              }
-            });
-          });
-        };
-
-        addrInput.addEventListener('input', () => {
-          const val = addrInput.value.trim();
-          addrClear.hidden = !val;
-          // 手動改寫地址時，解除舊的座標鎖定，避免座標與新地址不一致
-          selectedLat = null;
-          selectedLng = null;
-          renderCoordBar();
-          clearTimeout(searchTimer);
-          if (val.length < 2) {
-            sugBox.hidden = true;
-            sugBox.innerHTML = '';
-            return;
-          }
-          searchTimer = setTimeout(() => runPlaceSearch(false), 380);
-        });
-
-        addrInput.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            clearTimeout(searchTimer);
-            runPlaceSearch(true);
-          }
-        });
-
-        addrSearchBtn.addEventListener('click', () => {
-          clearTimeout(searchTimer);
-          runPlaceSearch(true);
-        });
-
-        addrClear.addEventListener('click', () => {
-          addrInput.value = '';
-          addrClear.hidden = true;
-          selectedLat = null;
-          selectedLng = null;
-          renderCoordBar();
-          sugBox.hidden = true;
-          sugBox.innerHTML = '';
-          addrInput.focus();
+        placeCtrl = attachPlaceAutocomplete({
+          trip,
+          titleInput: el.querySelector('#f-stop-title'),
+          addrInput: el.querySelector('#f-stop-addr'),
+          clearBtn: el.querySelector('#btn-addr-clear'),
+          searchBtn: el.querySelector('#btn-addr-search'),
+          coordBar: el.querySelector('#place-coord-bar'),
+          sugBox: el.querySelector('#place-suggestions'),
+          initLat: existingStop && typeof existingStop.lat === 'number' ? existingStop.lat : null,
+          initLng: existingStop && typeof existingStop.lng === 'number' ? existingStop.lng : null,
         });
       },
       onConfirm(el) {
-        clearTimeout(searchTimer);
-        if (searchController) {
-          try { searchController.abort(); } catch (_) {}
-        }
+        if (placeCtrl) placeCtrl.cleanup();
+        const coords = placeCtrl ? placeCtrl.getCoords() : { lat: null, lng: null };
+        const selectedLat = coords.lat;
+        const selectedLng = coords.lng;
         const title = el.querySelector('#f-stop-title').value.trim();
         if (!title) {
           showToast('請輸入景點標題');
@@ -2816,10 +4518,11 @@ Strict style rules:
           provider,
           mapboxToken: String(parsed.mapboxToken || '').trim(),
           googleApiKey: String(parsed.googleApiKey || '').trim(),
+          geoapifyKey: String(parsed.geoapifyKey || '').trim(),
         };
       }
     } catch (_) {}
-    return { provider: 'maplibre', mapboxToken: '', googleApiKey: '' };
+    return { provider: 'maplibre', mapboxToken: '', googleApiKey: '', geoapifyKey: '' };
   }
 
   function setMapConfig(next) {
@@ -2828,6 +4531,7 @@ Strict style rules:
         provider: ['maplibre', 'mapbox', 'google'].includes(next.provider) ? next.provider : 'maplibre',
         mapboxToken: String(next.mapboxToken || '').trim(),
         googleApiKey: String(next.googleApiKey || '').trim(),
+        geoapifyKey: String(next.geoapifyKey || '').trim(),
       }));
     } catch (_) {}
   }
@@ -3470,6 +5174,14 @@ Strict style rules:
           <input class="form-input" type="password" id="f-google-map-key" placeholder="貼上 AIza... 開頭的 API Key" value="${escapeHtml(cfg.googleApiKey)}" autocomplete="off" />
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="f-geoapify-key">地點搜尋強化：Geoapify API Key（選填・免信用卡）</label>
+          <input class="form-input" type="password" id="f-geoapify-key" placeholder="可留空（免費每日 3,000 次地點自動完成）" value="${escapeHtml(cfg.geoapifyKey)}" autocomplete="off" />
+          <div class="caption" style="margin-top:4px;line-height:1.5;">
+            不填也會自動使用免費的 <strong>ArcGIS 全球地點服務＋國家區域鎖定 OSM</strong> 雙源搜尋；若填入免費 Geoapify Key，可額外啟用高精度全球地址與店家自動完成。
+          </div>
+        </div>
+
         <div class="caption" style="line-height:1.55;">
           所有金鑰僅保存在你的裝置本機，不會上傳 GitHub，也不會匯出到 JSON 備份檔。若外部引擎載入失敗，會自動無縫退回免費的 MapLibre。
         </div>
@@ -3505,6 +5217,7 @@ Strict style rules:
       onConfirm(el) {
         const mapboxToken = el.querySelector('#f-mapbox-token').value.trim();
         const googleApiKey = el.querySelector('#f-google-map-key').value.trim();
+        const geoapifyKey = el.querySelector('#f-geoapify-key').value.trim();
         if (draftProvider === 'mapbox' && !mapboxToken) {
           showToast('請先填入 Mapbox Public Token，或改選 MapLibre');
           return false;
@@ -3513,8 +5226,8 @@ Strict style rules:
           showToast('請先填入 Google Maps API Key，或改選 MapLibre');
           return false;
         }
-        setMapConfig({ provider: draftProvider, mapboxToken, googleApiKey });
-        showToast(`地圖引擎已設為 ${getMapProviderLabel(draftProvider)}`);
+        setMapConfig({ provider: draftProvider, mapboxToken, googleApiKey, geoapifyKey });
+        showToast(`已儲存地圖與搜尋設定（${getMapProviderLabel(draftProvider)}）`);
         destroyMapIfAny();
         render();
         return true;
@@ -4437,6 +6150,11 @@ Strict style rules:
             <span class="settings-row-left">${iconHtml('download')}<span>還原資料（匯入 JSON）</span></span>
             ${iconHtml('chevronRight', 'chevron')}
           </button>
+
+          <button type="button" class="settings-row-btn" id="btn-clear-cache">
+            <span class="settings-row-left">${iconHtml('refresh')}<span>清除快取（字體與離線暫存）</span></span>
+            ${iconHtml('chevronRight', 'chevron')}
+          </button>
         </div>
 
         ${ui.backupMessage ? `<div class="caption" style="text-align:center;margin-top:14px;">${escapeHtml(ui.backupMessage)}</div>` : ''}
@@ -4561,6 +6279,39 @@ Strict style rules:
       input.value = '';
       input.click();
     });
+    document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+      if (!confirm('確定要清除所有快取嗎？\n將清除字體快取、離線程式快取、地圖座標與天氣暫存。\n\n你的行程、行李清單、頭貼、字體選擇與設定完全不會受到影響。')) {
+        return;
+      }
+      // 先確保本機資料完整落盤
+      saveState(state);
+      try {
+        await idbSetState(JSON.stringify(state));
+      } catch (_) {}
+
+      showToast('正在清除字體與離線快取...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        try { localStorage.removeItem(GEOCACHE_KEY); } catch (_) {}
+        try { localStorage.removeItem(WEATHER_CACHE_KEY); } catch (_) {}
+        try {
+          sessionStorage.removeItem('transittrip_working_text_model');
+          sessionStorage.removeItem('transittrip_skip_image_models');
+        } catch (_) {}
+        showToast('快取已清除（個人資料完整保留），正在重新整理...');
+        const cleanUrl = `${location.origin}${location.pathname}?_c=${Date.now()}`;
+        setTimeout(() => location.replace(cleanUrl), 450);
+      } catch (_) {
+        showToast('清除快取時發生異常，請稍後再試');
+      }
+    });
   }
 
   function openFontPickerModal() {
@@ -4663,6 +6414,8 @@ Strict style rules:
         startDate: parseYMD(t.startDate).toISOString(),
         endDate: parseYMD(t.endDate).toISOString(),
         isPinned: Boolean(t.isPinned),
+        transports: Array.isArray(t.transports) ? t.transports : [],
+        stays: Array.isArray(t.stays) ? t.stays : [],
         days: getSortedDays(t).map((d) => ({
           dayIndex: d.dayIndex,
           date: parseYMD(d.date).toISOString(),
@@ -4790,6 +6543,8 @@ Strict style rules:
             endDate: eDate,
             isPinned: Boolean(t.isPinned),
             createdAt: new Date().toISOString(),
+            transports: Array.isArray(t.transports) ? t.transports.map((tr) => ({ ...tr, id: tr.id || uid() })) : [],
+            stays: Array.isArray(t.stays) ? t.stays.map((st) => ({ ...st, id: st.id || uid() })) : [],
             days,
           };
         });
@@ -4900,8 +6655,8 @@ Strict style rules:
     if (firstInput) setTimeout(() => firstInput.focus(), 80);
   }
 
-  // 清理強制更新後網址列的 ?_u= 參數，保持網址乾淨
-  if (location.search.includes('_u=') && window.history && history.replaceState) {
+  // 清理強制更新／清快取後網址列的 ?_u= / ?_c= 參數，保持網址乾淨
+  if ((location.search.includes('_u=') || location.search.includes('_c=')) && window.history && history.replaceState) {
     history.replaceState(null, '', location.pathname + location.hash);
   }
 
