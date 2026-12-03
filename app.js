@@ -8,11 +8,11 @@
   const IDB_STORE = 'kv';
   const IDB_STATE_KEY = 'state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
-  const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v1';
+  const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v2';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.17';
-  const APP_BUILD_TIME = '2026/12/03 21:10';
+  const APP_VERSION = 'v1.18';
+  const APP_BUILD_TIME = '2026/12/03 22:50';
 
   const ISO2_TO_ISO3 = {
     JP: 'JPN', TW: 'TWN', KR: 'KOR', TH: 'THA', VN: 'VNM', SG: 'SGP',
@@ -60,13 +60,13 @@
   ];
 
   const DAY_PALETTE = [
-    '#3E5870', // D1 霧紺藍
-    '#A45C3E', // D2 陶土棕
-    '#3C736B', // D3 鼠尾草青
-    '#8F7738', // D4 古銅芥末
-    '#6A5C87', // D5 煙燻紫
-    '#A66E78', // D6 乾燥玫瑰
-    '#5B7052', // D7 苔蘚綠
+    '#4F86C6', // D1 晴空湛藍
+    '#E07A5F', // D2 暖陽珊瑚
+    '#4FA08B', // D3 清新翡翠
+    '#8C7AE6', // D4 薰衣草紫
+    '#D96B8A', // D5 櫻花玫瑰
+    '#D49A3A', // D6 暖楓琥珀
+    '#4A9BAA', // D7 晨海湖藍
   ];
 
   const STOP_CATEGORIES = [
@@ -2087,9 +2087,63 @@ Strict style rules:
     try { localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
   }
 
+  // 將 Open-Meteo / OSM 回傳的簡體或雙語地名統一轉為台灣繁體中文
+  const PLACE_S2T_PHRASES = [
+    ['东京都/東京都', '東京都'], ['東京都/东京都', '東京都'], ['东京都', '東京都'],
+    ['澳大利亚', '澳洲'], ['新西兰', '紐西蘭'], ['意大利', '義大利'], ['悉尼', '雪梨'],
+    ['旧金山', '舊金山'], ['墨尔本', '墨爾本'], ['巴塞罗那', '巴塞隆納'], ['苏黎世', '蘇黎世'],
+    ['维也纳', '維也納'], ['温哥华', '溫哥華'], ['首尔', '首爾'], ['冲绳', '沖繩'],
+    ['福冈', '福岡'], ['长崎', '長崎'], ['镰仓', '鎌倉'], ['横滨', '橫濱'], ['轻井泽', '輕井澤'],
+    ['台湾', '台灣'], ['韩国', '韓國'], ['泰国', '泰國'], ['美国', '美國'], ['英国', '英國'],
+    ['法国', '法國'], ['德国', '德國'], ['荷兰', '荷蘭'], ['西班牙', '西班牙'], ['中国', '中國'],
+    ['澳门', '澳門'], ['马来西亚', '馬來西亞'], ['菲律宾', '菲律賓'], ['印度尼西亚', '印尼'],
+    ['东京', '東京'], ['大阪', '大阪'], ['京都', '京都'], ['北海道', '北海道'], ['名古屋', '名古屋'],
+    ['神户', '神戶'], ['广岛', '廣島'], ['仙台', '仙台'], ['釜山', '釜山'], ['济州', '濟州'],
+    ['伦敦', '倫敦'], ['纽约', '紐約'], ['洛杉矶', '洛杉磯'], ['西雅图', '西雅圖'],
+    ['罗马', '羅馬'], ['米兰', '米蘭'], ['马德里', '馬德里'], ['慕尼黑', '慕尼黑'], ['柏林', '柏林'],
+    ['Japan', '日本'], ['Taiwan', '台灣'], ['South Korea', '韓國'], ['Thailand', '泰國'],
+    ['Vietnam', '越南'], ['Singapore', '新加坡'], ['Hong Kong', '香港'], ['Macau', '澳門'],
+    ['United States', '美國'], ['United Kingdom', '英國'], ['France', '法國'], ['Italy', '義大利'],
+    ['Germany', '德國'], ['Switzerland', '瑞士'], ['Australia', '澳洲'], ['New Zealand', '紐西蘭'],
+    ['Tokyo', '東京'], ['Osaka', '大阪'], ['Kyoto', '京都'], ['Sapporo', '札幌'], ['Fukuoka', '福岡'],
+    ['Okinawa', '沖繩'], ['Naha', '那霸'], ['Seoul', '首爾'], ['Busan', '釜山'], ['Taipei', '台北'],
+    ['Taichung', '台中'], ['Tainan', '台南'], ['Kaohsiung', '高雄'], ['Bangkok', '曼谷'],
+  ];
+  const PLACE_S2T_CHARS = {
+    '东': '東', '湾': '灣', '国': '國', '区': '區', '县': '縣', '广': '廣', '岛': '島',
+    '门': '門', '马': '馬', '兰': '蘭', '罗': '羅', '维': '維', '苏': '蘇', '伦': '倫',
+    '纽': '紐', '约': '約', '温': '溫', '华': '華', '汉': '漢', '济': '濟', '庆': '慶',
+    '长': '長', '冈': '岡', '泽': '澤', '浜': '濱', '仓': '倉', '绳': '繩', '尔': '爾',
+    '亚': '亞', '爱': '愛', '达': '達', '萨': '薩', '圣': '聖', '卢': '盧', '莱': '萊',
+    '麦': '麥', '边': '邊', '临': '臨', '宁': '寧', '阳': '陽', '阴': '陰', '龙': '龍',
+    '凤': '鳳', '兴': '興', '万': '萬', '乐': '樂', '丰': '豐', '义': '義', '乌': '烏',
+    '云': '雲', '齐': '齊', '丽': '麗', '户': '戶', '旧': '舊', '矶': '磯', '图': '圖',
+    '铁': '鐵', '桥': '橋', '馆': '館', '园': '園', '场': '場', '駅': '站',
+    '浅': '淺', '涩': '澀', '银': '銀', '筑': '築', '滨': '濱', '关': '關', '机': '機',
+    '别': '別', '韩': '韓', '奥': '奧', '屿': '嶼', '峡': '峽', '岭': '嶺', '滩': '灘',
+    '庙': '廟', '宫': '宮', '镇': '鎮', '乡': '鄉', '楼': '樓', '厦': '廈', '观': '觀',
+    '飞': '飛', '车': '車', '线': '線', '号': '號', '层': '層',
+  };
+
+  function toTraditionalChinese(text) {
+    let out = String(text || '').trim();
+    if (!out) return '';
+    PLACE_S2T_PHRASES.forEach(([src, dst]) => {
+      if (out.includes(src)) out = out.split(src).join(dst);
+    });
+    let converted = '';
+    for (const ch of out) {
+      converted += PLACE_S2T_CHARS[ch] || ch;
+    }
+    return converted;
+  }
+
   async function resolveWeatherCoords(place) {
     const q = String(place || '').trim();
     if (!q) throw new Error('請輸入地點名稱');
+    const qTrad = toTraditionalChinese(q);
+    const hasCjkQuery = /[\u4e00-\u9fff]/.test(qTrad);
+
     // 1. Open-Meteo Geocoding API（支援中文／日文／英文）
     try {
       const u = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=zh&format=json`;
@@ -2098,21 +2152,29 @@ Strict style rules:
         const data = await res.json();
         if (data && Array.isArray(data.results) && data.results.length > 0) {
           const hit = data.results[0];
-          const label = [hit.name, hit.admin1, hit.country].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ');
-          return { lat: hit.latitude, lng: hit.longitude, label: label || q };
+          const rawParts = [hit.name, hit.admin1, hit.country]
+            .map((v) => toTraditionalChinese(v))
+            .filter((v, i, a) => v && a.indexOf(v) === i);
+          // 若 API 回傳全英文而使用者輸入的是中文地名，優先在最前面顯示使用者的繁中名稱
+          let label = rawParts.join(' · ');
+          if (hasCjkQuery && !/[\u4e00-\u9fff]/.test(rawParts[0] || '')) {
+            const tail = rawParts.slice(1).filter(Boolean).join(' · ');
+            label = tail ? `${qTrad} · ${tail}` : qTrad;
+          }
+          return { lat: hit.latitude, lng: hit.longitude, label: label || qTrad };
         }
       }
     } catch (_) {}
 
-    // 2. 備援：Nominatim
+    // 2. 備援：Nominatim（優先繁體中文）
     try {
-      const u2 = `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=zh-TW,ja,en&limit=1&q=${encodeURIComponent(q)}`;
+      const u2 = `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=zh-TW,zh-Hant,ja,en&limit=1&q=${encodeURIComponent(q)}`;
       const res2 = await fetch(u2, { headers: { Accept: 'application/json' } });
       if (res2.ok) {
         const arr = await res2.json();
         if (Array.isArray(arr) && arr.length > 0) {
           const hit = arr[0];
-          return { lat: parseFloat(hit.lat), lng: parseFloat(hit.lon), label: hit.name || q };
+          return { lat: parseFloat(hit.lat), lng: parseFloat(hit.lon), label: toTraditionalChinese(hit.name || q) };
         }
       }
     } catch (_) {}
@@ -2395,22 +2457,25 @@ Strict style rules:
         const outfit = buildOutfitRecommendations(w);
         const modeLabel =
           w.mode === 'forecast' ? '即時天氣預報' :
-          w.mode === 'historical-ref' ? `去年同期氣候參考 (${w.refRange})` :
+          w.mode === 'historical-ref' ? '去年同期氣候參考' :
           '歷史實測氣候';
+        const subDateLine = w.mode === 'historical-ref' && w.refRange
+          ? `${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天 · 參考 ${w.refRange}）`
+          : `${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天）`;
 
         areaEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:14px;">
             <section class="weather-summary-card">
               <div class="weather-summary-top">
-                <div>
-                  <div class="weather-place-title">${escapeHtml(w.placeLabel)}</div>
-                  <div class="caption" style="margin-top:2px;">${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天）</div>
+                <div class="weather-summary-head">
+                  <div class="weather-place-title">${escapeHtml(toTraditionalChinese(w.placeLabel))}</div>
+                  <span class="weather-mode-pill ${w.mode === 'forecast' ? 'live' : ''}">${escapeHtml(modeLabel)}</span>
                 </div>
-                <span class="weather-mode-pill ${w.mode === 'forecast' ? 'live' : ''}">${escapeHtml(modeLabel)}</span>
+                <div class="caption">${escapeHtml(subDateLine)}</div>
               </div>
               <div class="weather-metrics-grid">
                 <div class="weather-metric-box">
-                  <div class="weather-metric-val">${w.avgMin}°–${w.avgMax}°C</div>
+                  <div class="weather-metric-val">${w.avgMin}–${w.avgMax}°C</div>
                   <div class="weather-metric-lbl">平均日夜溫度</div>
                 </div>
                 <div class="weather-metric-box">
@@ -2433,7 +2498,7 @@ Strict style rules:
                 ${outfit.map((o) => `
                   <div class="outfit-row">
                     <span class="outfit-tag">${escapeHtml(o.tag)}</span>
-                    <span>${escapeHtml(o.text)}</span>
+                    <span class="outfit-text">${escapeHtml(o.text)}</span>
                   </div>
                 `).join('')}
               </div>
@@ -3797,7 +3862,7 @@ Strict style rules:
                         </div>
                       ` : ''}
                     </div>
-                    ${!isLast ? `<div class="timeline-transit">${escapeHtml(stop.transitEstimate || '前往下一站')}</div>` : '<div style="height:20px;"></div>'}
+                    ${!isLast ? (stop.transitEstimate ? `<div class="timeline-transit">${escapeHtml(stop.transitEstimate)}</div>` : '<div class="timeline-transit-spacer"></div>') : '<div style="height:20px;"></div>'}
                   </div>
                 </div>
               `;

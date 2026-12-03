@@ -74,14 +74,14 @@
   --shadow: 0 8px 24px rgba(30, 29, 27, 0.08);
   --card-shadow: 0 2px 10px rgba(30, 29, 27, 0.04);
 
-  /* 每日專屬低飽和度莫蘭迪/和風地鐵路線色 */
-  --day-0: #3E5870; /* D1 霧紺藍 */
-  --day-1: #A45C3E; /* D2 陶土棕 */
-  --day-2: #3C736B; /* D3 鼠尾草青 */
-  --day-3: #8F7738; /* D4 古銅芥末 */
-  --day-4: #6A5C87; /* D5 煙燻紫 */
-  --day-5: #A66E78; /* D6 乾燥玫瑰 */
-  --day-6: #5B7052; /* D7 苔蘚綠 */
+  /* 每日專屬清新療癒色系（日韓手帳風高辨識配色） */
+  --day-0: #4F86C6; /* D1 晴空湛藍 */
+  --day-1: #E07A5F; /* D2 暖陽珊瑚 */
+  --day-2: #4FA08B; /* D3 清新翡翠 */
+  --day-3: #8C7AE6; /* D4 薰衣草紫 */
+  --day-4: #D96B8A; /* D5 櫻花玫瑰 */
+  --day-5: #D49A3A; /* D6 暖楓琥珀 */
+  --day-6: #4A9BAA; /* D7 晨海湖藍 */
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -3417,18 +3417,44 @@ button:disabled {
   gap: 12px;
 }
 
+.weather-form-card .form-group {
+  min-width: 0;
+}
+
+.weather-form-card .form-input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+.weather-form-card input[type="date"] {
+  padding: 11px 10px;
+  font-size: 14px;
+}
+
 .weather-summary-top {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
   margin-bottom: 14px;
 }
 
+.weather-summary-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .weather-place-title {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--text);
+  line-height: 1.35;
+  word-break: break-word;
+  flex: 1;
+  min-width: 160px;
 }
 
 .weather-mode-pill {
@@ -3439,37 +3465,42 @@ button:disabled {
   background: var(--surface-2);
   color: var(--text-2);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .weather-mode-pill.live {
-  background: #3C736B;
+  background: #4FA08B;
   color: #FFFFFF;
 }
 
 .weather-metrics-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .weather-metric-box {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 10px 8px;
+  padding: 10px 6px;
   text-align: center;
+  min-width: 0;
 }
 
 .weather-metric-val {
-  font-size: 16.5px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--text);
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .weather-metric-lbl {
   font-size: 11px;
   color: var(--text-2);
   margin-top: 3px;
+  line-height: 1.25;
 }
 
 .outfit-header {
@@ -3478,6 +3509,7 @@ button:disabled {
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
 .outfit-title {
@@ -3505,19 +3537,26 @@ button:disabled {
   align-items: flex-start;
   gap: 10px;
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text);
 }
 
 .outfit-tag {
   font-size: 11.5px;
   font-weight: 650;
-  padding: 2px 9px;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
   background: var(--surface-2);
   color: var(--text);
   white-space: nowrap;
+  flex-shrink: 0;
   margin-top: 1px;
+}
+
+.outfit-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
 }
 
 .outfit-ai-box {
@@ -3539,36 +3578,38 @@ button:disabled {
 }
 
 .weather-day-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  padding: 12px 15px;
+  padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 
 .weather-day-date {
-  min-width: 78px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 650;
   color: var(--text);
+  white-space: nowrap;
 }
 
 .weather-day-desc {
-  flex: 1;
   min-width: 0;
   font-size: 13px;
   color: var(--text-2);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .weather-day-temp {
   text-align: right;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 650;
   color: var(--text);
   white-space: nowrap;
@@ -3576,8 +3617,13 @@ button:disabled {
 
 .weather-day-rain {
   font-size: 11px;
-  color: #3E5870;
+  color: #4F86C6;
   font-weight: 600;
+  margin-top: 1px;
+}
+
+.timeline-transit-spacer {
+  height: 18px;
 }
 
 /* ─── 交通與住宿卡片 ─── */
