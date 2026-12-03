@@ -1,10 +1,11 @@
-// TransitTrip PWA Service Worker — 網路優先 (Network-First) + 離線快取備援
-const CACHE_NAME = 'transittrip-pwa-v16';
+// TransitTrip PWA Service Worker — 網路優先 (Network-First) + 獨立字體長效快取（更新絕不動到本機資料）
+const CACHE_NAME = 'transittrip-pwa-v17';
+const FONT_CACHE_NAME = 'transittrip-fonts-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=1.15',
-  './app.js?v=1.15',
+  './styles.css?v=1.16',
+  './app.js?v=1.16',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
@@ -29,7 +30,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== FONT_CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -43,6 +50,24 @@ self.addEventListener('fetch', (event) => {
   // version.json 永遠直接向伺服器查詢，絕不快取
   if (url.origin === self.location.origin && url.pathname.endsWith('/version.json')) {
     event.respondWith(fetch(req, { cache: 'no-store' }));
+    return;
+  }
+
+  // 字體檔（./fonts/*.woff2）：快取優先（按需下載一次後永久離線秒開，更新不重複下載）
+  if (url.origin === self.location.origin && url.pathname.includes('/fonts/')) {
+    event.respondWith(
+      caches.open(FONT_CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.status === 200) {
+              cache.put(req, res.clone());
+            }
+            return res;
+          });
+        })
+      )
+    );
     return;
   }
 
@@ -68,7 +93,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 外部地圖資源（Leaflet CDN）：網路優先，離線回退快取
+  // 外部地圖資源（MapLibre / CDN）：網路優先，離線回退快取
   if (url.hostname.includes('unpkg.com')) {
     event.respondWith(
       fetch(req)

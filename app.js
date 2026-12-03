@@ -3,11 +3,24 @@
   'use strict';
 
   const STORAGE_KEY = 'transittrip_state_v1';
+  const STORAGE_BACKUP_KEY = 'transittrip_state_v1_backup';
+  const IDB_NAME = 'TransitTripStorage';
+  const IDB_STORE = 'kv';
+  const IDB_STATE_KEY = 'state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.15';
-  const APP_BUILD_TIME = '2026/11/28 18:12';
+  const APP_VERSION = 'v1.16';
+  const APP_BUILD_TIME = '2026/12/03 20:35';
+
+  const FONT_OPTIONS = [
+    { key: 'system', label: '系統預設', sub: 'iOS / 系統原生字體', previewFamily: 'var(--font-system)', fullFamily: '' },
+    { key: 'chenyuluoyan', label: '辰宇落雁體', sub: '溫柔手寫細體', previewFamily: '"ChenYuluoyanPreview", var(--font-system)', fullFamily: 'ChenYuluoyan' },
+    { key: 'iansui', label: '芫荽體', sub: '清新硬筆楷體', previewFamily: '"IansuiPreview", var(--font-system)', fullFamily: 'Iansui' },
+    { key: 'lxgw-wenkai', label: '霞鶩文楷等寬', sub: '雅致等寬文青楷體', previewFamily: '"LXGWWenKaiMonoTCPreview", var(--font-system)', fullFamily: 'LXGWWenKaiMonoTC' },
+    { key: 'maoken', label: '貓啃什錦黑', sub: '圓潤復古可愛黑體', previewFamily: '"MaokenAssortedSansTCPreview", var(--font-system)', fullFamily: 'MaokenAssortedSansTC' },
+    { key: 'yozai', label: '悠哉體', sub: '輕鬆自在手寫風', previewFamily: '"YozaiPreview", var(--font-system)', fullFamily: 'Yozai' },
+  ];
 
   const DEFAULT_PACKING_CATEGORIES = [
     { name: '重要物品', icon: 'badgeCheck' },
@@ -111,6 +124,7 @@
     sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--surface)"/><circle cx="15" cy="17" r="2.2" fill="var(--surface)"/></svg>',
     chevronsUpDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>',
+    typeFont: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg>',
   };
 
   function iconHtml(name, cls = '') {
@@ -938,6 +952,7 @@ Strict style rules:
       userName: 'K',
       userAvatar: '',
       appearance: 'system',
+      fontFamily: 'system',
       dismissedPwaTip: false,
       countryFlags: {},
       trips: [
@@ -1035,6 +1050,7 @@ Strict style rules:
   }
 
   // ─── 狀態管理與持久化 ───
+  let loadedFromFreshSeed = false;
   let state = loadState();
 
   // UI 暫態（不需存入 localStorage）
@@ -1059,32 +1075,137 @@ Strict style rules:
     tabBarMounted: false,
   };
 
-  function loadState() {
+  function isValidAppState(obj) {
+    return Boolean(obj && typeof obj === 'object' && Array.isArray(obj.trips) && Array.isArray(obj.packingLists));
+  }
+
+  function hydrateLoadedState(parsed) {
+    if (!parsed.countryFlags || typeof parsed.countryFlags !== 'object') parsed.countryFlags = {};
+    if (typeof parsed.userAvatar !== 'string') parsed.userAvatar = '';
+    if (!FONT_OPTIONS.some((f) => f.key === parsed.fontFamily)) parsed.fontFamily = 'system';
+    return normalizePackingState(parsed);
+  }
+
+  function openStateIdb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('no idb'));
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('idb open error'));
+    });
+  }
+
+  async function idbSetState(serialized) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.trips) && Array.isArray(parsed.packingLists)) {
-          if (!parsed.countryFlags || typeof parsed.countryFlags !== 'object') parsed.countryFlags = {};
-          if (typeof parsed.userAvatar !== 'string') parsed.userAvatar = '';
-          return normalizePackingState(parsed);
+      const db = await openStateIdb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(serialized, IDB_STATE_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (_) {}
+  }
+
+  async function idbGetState() {
+    try {
+      const db = await openStateIdb();
+      const val = await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_STATE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return typeof val === 'string' ? val : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function loadState() {
+    let rawPrimary = null;
+    try {
+      rawPrimary = localStorage.getItem(STORAGE_KEY);
+      if (rawPrimary) {
+        const parsed = JSON.parse(rawPrimary);
+        if (isValidAppState(parsed)) {
+          return hydrateLoadedState(parsed);
         }
       }
     } catch (err) {
-      console.warn('讀取本機資料失敗，將載入範例資料', err);
+      console.warn('主資料讀取異常，嘗試從自動備份還原', err);
     }
+
+    // 主資料缺漏或損毀時，自動從滾動備份復原（絕不直接用範例資料覆蓋）
+    try {
+      const rawBackup = localStorage.getItem(STORAGE_BACKUP_KEY);
+      if (rawBackup) {
+        const parsedBackup = JSON.parse(rawBackup);
+        if (isValidAppState(parsedBackup)) {
+          const recovered = hydrateLoadedState(parsedBackup);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(recovered)); } catch (_) {}
+          return recovered;
+        }
+      }
+    } catch (_) {}
+
+    // 若原本有資料卻解析異常，保留原始內容至緊急鍵避免遺失
+    if (rawPrimary) {
+      try {
+        localStorage.setItem(`${STORAGE_KEY}_corrupt_${Date.now()}`, rawPrimary);
+      } catch (_) {}
+      return normalizePackingState(createSeedState());
+    }
+
+    loadedFromFreshSeed = true;
     const seed = normalizePackingState(createSeedState());
     saveState(seed);
     return seed;
   }
 
   function saveState(next = state) {
+    if (!isValidAppState(next)) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      const serialized = JSON.stringify(next);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      try {
+        localStorage.setItem(STORAGE_BACKUP_KEY, serialized);
+      } catch (_) {}
+      idbSetState(serialized);
     } catch (err) {
       console.error('儲存本機資料失敗', err);
       showToast('儲存失敗：瀏覽器空間不足');
     }
+  }
+
+  // 若 localStorage 為空但 IndexedDB 存有使用者資料（例如系統清理暫存後），自動無縫還原
+  if (loadedFromFreshSeed) {
+    idbGetState().then((rawIdb) => {
+      if (!rawIdb) return;
+      try {
+        const parsed = JSON.parse(rawIdb);
+        if (isValidAppState(parsed)) {
+          state = hydrateLoadedState(parsed);
+          try {
+            const serialized = JSON.stringify(state);
+            localStorage.setItem(STORAGE_KEY, serialized);
+            localStorage.setItem(STORAGE_BACKUP_KEY, serialized);
+          } catch (_) {}
+          render();
+        }
+      } catch (_) {}
+    });
   }
 
   // 確保切換背景或關閉前資料已同步，並清除任何殘留整頁捲動偏移
@@ -1094,7 +1215,7 @@ Strict style rules:
   window.addEventListener('pagehide', () => saveState());
   window.addEventListener('pageshow', () => window.scrollTo(0, 0));
 
-  // ─── 主題外觀同步（含 iOS 狀態列 theme-color） ───
+  // ─── 主題外觀與字體同步（含 iOS 狀態列 theme-color） ───
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
   function isDarkThemeActive() {
@@ -1102,9 +1223,15 @@ Strict style rules:
     return mode === 'dark' || (mode === 'system' && darkMedia.matches);
   }
 
+  function getFontOption(key) {
+    return FONT_OPTIONS.find((f) => f.key === key) || FONT_OPTIONS[0];
+  }
+
   function applyAppearance() {
     const mode = state.appearance || 'system';
     document.documentElement.setAttribute('data-theme', mode);
+    const fontOpt = getFontOption(state.fontFamily);
+    document.documentElement.setAttribute('data-font', fontOpt.key);
     const isDark = isDarkThemeActive();
     const metaTheme = document.getElementById('meta-theme-color');
     if (metaTheme) {
@@ -2061,7 +2188,7 @@ Strict style rules:
                     <div class="timeline-head">
                       <div style="min-width:0;flex:1;">
                         <div class="timeline-stop-title">${escapeHtml(stop.title)}</div>
-                        <div class="timeline-duration">${formatDuration(stop.durationMinutes)}</div>
+                        ${Number(stop.durationMinutes) > 0 ? `<div class="timeline-duration">${formatDuration(stop.durationMinutes)}</div>` : ''}
                         ${stop.address ? `<a class="timeline-address" href="${addrUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(stop.address)}</a>` : ''}
                         ${stop.notes ? `<div class="timeline-notes">${escapeHtml(stop.notes)}</div>` : ''}
                       </div>
@@ -2128,10 +2255,258 @@ Strict style rules:
     });
   }
 
+  function getTripBiasCoords(trip) {
+    if (!trip || !Array.isArray(trip.days)) return null;
+    let sumLat = 0;
+    let sumLng = 0;
+    let count = 0;
+    trip.days.forEach((d) => {
+      (d.stops || []).forEach((s) => {
+        if (typeof s.lat === 'number' && typeof s.lng === 'number' && !Number.isNaN(s.lat) && !Number.isNaN(s.lng)) {
+          sumLat += s.lat;
+          sumLng += s.lng;
+          count += 1;
+        }
+      });
+    });
+    return count > 0 ? { lat: sumLat / count, lng: sumLng / count } : null;
+  }
+
+  function formatPhotonResult(feature) {
+    const props = (feature && feature.properties) || {};
+    const coords = (feature && feature.geometry && feature.geometry.coordinates) || [];
+    const lng = Number(coords[0]);
+    const lat = Number(coords[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const title = String(props.name || props.street || props.district || props.city || '').trim();
+    const parts = [];
+    [props.country, props.state, props.city, props.county, props.district, props.locality, props.street, props.housenumber].forEach((p) => {
+      const s = String(p || '').trim();
+      if (s && !parts.includes(s)) parts.push(s);
+    });
+    const subtitle = parts.join(' ');
+    if (!title && !subtitle) return null;
+    return {
+      title: title || subtitle,
+      subtitle: subtitle && subtitle !== title ? subtitle : '',
+      address: subtitle || title,
+      lat,
+      lng,
+      source: 'photon',
+    };
+  }
+
+  function formatNominatimResult(item) {
+    const lat = parseFloat(item && item.lat);
+    const lng = parseFloat(item && item.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const rawDisplay = String(item.display_name || '').trim();
+    const segments = rawDisplay.split(',').map((s) => s.trim()).filter(Boolean);
+    const title = String(item.name || segments[0] || '').trim();
+    const rest = segments.filter((s, idx) => !(idx === 0 && s === title));
+    const subtitle = rest.join(', ');
+    if (!title && !rawDisplay) return null;
+    return {
+      title: title || rawDisplay,
+      subtitle,
+      address: rawDisplay || title,
+      lat,
+      lng,
+      source: 'nominatim',
+    };
+  }
+
+  async function fetchPhotonSuggestions(query, bias, signal) {
+    try {
+      let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6`;
+      if (bias) url += `&lat=${bias.lat.toFixed(4)}&lon=${bias.lng.toFixed(4)}`;
+      const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data && Array.isArray(data.features) ? data.features : [])
+        .map(formatPhotonResult)
+        .filter(Boolean);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function fetchNominatimSuggestions(query, signal) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=zh-TW,zh,ja,en&limit=6&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (Array.isArray(data) ? data : [])
+        .map(formatNominatimResult)
+        .filter(Boolean);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function fetchMapboxSuggestions(query, token, bias, signal) {
+    try {
+      let url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${encodeURIComponent(token)}&autocomplete=true&limit=6&language=zh-Hant,ja,en`;
+      if (bias) url += `&proximity=${bias.lng.toFixed(4)},${bias.lat.toFixed(4)}`;
+      const res = await fetch(url, { signal });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data && Array.isArray(data.features) ? data.features : []).map((f) => {
+        const coords = f.center || [];
+        const lng = Number(coords[0]);
+        const lat = Number(coords[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        const title = String(f.text || f.place_name || '').trim();
+        const full = String(f.place_name || title).trim();
+        return {
+          title,
+          subtitle: full !== title ? full : '',
+          address: full,
+          lat,
+          lng,
+          source: 'mapbox',
+        };
+      }).filter(Boolean);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function fetchGooglePlacesSuggestions(query, apiKey, bias) {
+    try {
+      if (!(window.google && window.google.maps && window.google.maps.places)) {
+        const gUrl = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=zh-TW`;
+        await loadExternalScript(gUrl);
+      }
+      if (!(window.google && window.google.maps && window.google.maps.places && window.google.maps.places.AutocompleteService)) {
+        return [];
+      }
+      const service = new window.google.maps.places.AutocompleteService();
+      const req = { input: query };
+      if (bias && window.google.maps.LatLng) {
+        req.location = new window.google.maps.LatLng(bias.lat, bias.lng);
+        req.radius = 50000;
+      }
+      const predictions = await new Promise((resolve) => {
+        service.getPlacePredictions(req, (preds, status) => {
+          if (status === window.google.maps.places.PlacesServiceStatus.OK && Array.isArray(preds)) {
+            resolve(preds.slice(0, 6));
+          } else {
+            resolve([]);
+          }
+        });
+      });
+      return predictions.map((p) => ({
+        title: (p.structured_formatting && p.structured_formatting.main_text) || p.description || '',
+        subtitle: (p.structured_formatting && p.structured_formatting.secondary_text) || '',
+        address: p.description || '',
+        placeId: p.place_id,
+        lat: null,
+        lng: null,
+        source: 'google',
+      }));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function resolveGooglePlaceCoords(placeId) {
+    if (!placeId || !(window.google && window.google.maps && window.google.maps.Geocoder)) return null;
+    try {
+      const geocoder = new window.google.maps.Geocoder();
+      return await new Promise((resolve) => {
+        geocoder.geocode({ placeId }, (results, status) => {
+          if (status === 'OK' && results && results[0]) {
+            const loc = results[0].geometry.location;
+            resolve({
+              lat: loc.lat(),
+              lng: loc.lng(),
+              address: results[0].formatted_address || '',
+            });
+          } else {
+            resolve(null);
+          }
+        });
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function searchPlacesAutocomplete(rawQuery, trip, signal) {
+    const query = String(rawQuery || '').trim();
+    if (query.length < 2) return [];
+    const bias = getTripBiasCoords(trip);
+    const cfg = getMapConfig();
+
+    // 1. 若使用者設定 Google Maps API Key，優先嘗試 Google Places Autocomplete
+    if (cfg.provider === 'google' && cfg.googleApiKey) {
+      const gList = await fetchGooglePlacesSuggestions(query, cfg.googleApiKey, bias);
+      if (gList.length > 0) return gList;
+    }
+
+    // 2. 若使用者設定 Mapbox Token，優先用 Mapbox Geocoding
+    if (cfg.provider === 'mapbox' && cfg.mapboxToken) {
+      const mbList = await fetchMapboxSuggestions(query, cfg.mapboxToken, bias, signal);
+      if (mbList.length > 0) return mbList;
+    }
+
+    // 3. 預設免費免 Key：並行查詢 OpenStreetMap Nominatim + Photon（支援中文店名、日本景點與全球地址）
+    const hasCjk = /[\u3040-\u30ff\u3400-\u9fff]/.test(query);
+    const runFreeSearch = async (q) => {
+      const [nom, pho] = await Promise.all([
+        fetchNominatimSuggestions(q, signal),
+        fetchPhotonSuggestions(q, bias, signal),
+      ]);
+      const combined = hasCjk ? [...nom, ...pho] : [...pho, ...nom];
+      const deduped = [];
+      combined.forEach((item) => {
+        const dup = deduped.some((existing) => {
+          const sameName = existing.title.toLowerCase() === item.title.toLowerCase();
+          const near = Math.abs(existing.lat - item.lat) < 0.0008 && Math.abs(existing.lng - item.lng) < 0.0008;
+          return (sameName && near) || (existing.address === item.address);
+        });
+        if (!dup) deduped.push(item);
+      });
+
+      // 若旅程有城市或座標，優先把同區域結果往前排
+      const hintCity = String((trip && (trip.city || trip.country)) || '').trim().toLowerCase();
+      if (bias || hintCity) {
+        deduped.sort((a, b) => {
+          const score = (x) => {
+            let s = 0;
+            if (hintCity && `${x.title} ${x.subtitle} ${x.address}`.toLowerCase().includes(hintCity)) s += 2;
+            if (bias) {
+              const dist = Math.hypot(x.lat - bias.lat, x.lng - bias.lng);
+              if (dist < 0.5) s += 3;
+              else if (dist < 2.0) s += 1.5;
+            }
+            return s;
+          };
+          return score(b) - score(a);
+        });
+      }
+      return deduped.slice(0, 6);
+    };
+
+    let results = await runFreeSearch(query);
+    if (results.length === 0 && trip && trip.city && !query.includes(trip.city)) {
+      results = await runFreeSearch(`${query} ${trip.city}`);
+    }
+    return results;
+  }
+
   function openStopModal(trip, day, existingStop) {
     const isEdit = Boolean(existingStop);
     let selectedCat = existingStop ? existingStop.category : '景點';
-    let duration = existingStop ? Number(existingStop.durationMinutes || 60) : 60;
+    const rawInitDur = existingStop ? Number(existingStop.durationMinutes) : NaN;
+    let duration = Number.isFinite(rawInitDur) && rawInitDur > 0 ? Math.round(rawInitDur) : null;
+    let selectedLat = existingStop && typeof existingStop.lat === 'number' ? existingStop.lat : null;
+    let selectedLng = existingStop && typeof existingStop.lng === 'number' ? existingStop.lng : null;
+    let searchTimer = null;
+    let searchController = null;
+    let searchSeq = 0;
 
     openModal({
       title: isEdit ? `編輯景點（D${day.dayIndex + 1}）` : `新增景點（D${day.dayIndex + 1}）`,
@@ -2160,19 +2535,34 @@ Strict style rules:
         </div>
 
         <div class="form-group">
-          <label class="form-label">停留時間</label>
-          <div class="stepper-row">
-            <span id="f-duration-label">${duration} 分鐘（${formatDuration(duration)}）</span>
+          <label class="form-label" for="f-stop-duration">停留時間（選填，留空則不顯示）</label>
+          <div class="duration-input-row">
+            <input class="duration-num-input" type="number" inputmode="numeric" min="0" max="1440" step="5" id="f-stop-duration" placeholder="不填（分鐘）" value="${duration ? duration : ''}" />
+            <span class="duration-preview-pill" id="f-duration-label">${duration ? formatDuration(duration) : '不顯示'}</span>
+            <button type="button" class="duration-clear-btn" id="btn-dur-clear" ${duration ? '' : 'hidden'}>清除</button>
             <div class="stepper-controls">
-              <button type="button" class="stepper-btn" id="btn-dur-minus">−</button>
-              <button type="button" class="stepper-btn" id="btn-dur-plus">＋</button>
+              <button type="button" class="stepper-btn" id="btn-dur-minus" aria-label="減少 15 分鐘">−</button>
+              <button type="button" class="stepper-btn" id="btn-dur-plus" aria-label="增加 15 分鐘">＋</button>
             </div>
           </div>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="f-stop-addr">詳細地點 / 地址</label>
-          <input class="form-input" id="f-stop-addr" placeholder="輸入地址可讓地圖頁自動定位" value="${escapeHtml(existingStop ? existingStop.address : '')}" />
+          <div class="place-search-wrap">
+            <div class="place-input-box">
+              ${iconHtml('search', 'place-input-icon')}
+              <input class="place-search-input" id="f-stop-addr" autocomplete="off" placeholder="輸入店名、景點或地址關鍵字搜尋..." value="${escapeHtml(existingStop ? existingStop.address : '')}" />
+              <button type="button" class="place-input-clear" id="btn-addr-clear" aria-label="清除地址" ${existingStop && existingStop.address ? '' : 'hidden'}>×</button>
+              <button type="button" class="place-search-btn" id="btn-addr-search">搜尋</button>
+            </div>
+            <div class="place-coord-bar" id="place-coord-bar">
+              ${typeof selectedLat === 'number' && typeof selectedLng === 'number'
+                ? `<span class="place-coord-badge">${iconHtml('checkCircle')}<span>已鎖定地圖座標</span></span><button type="button" class="text-btn" id="btn-clear-coord" style="font-size:11.5px;">清除定位</button>`
+                : '<span>輸入關鍵字會自動在地圖搜尋候選地點，點選即可帶入地址與座標</span>'}
+            </div>
+            <div class="place-suggestions" id="place-suggestions" hidden></div>
+          </div>
         </div>
 
         <div class="form-group">
@@ -2193,20 +2583,173 @@ Strict style rules:
           });
         });
 
-        const label = el.querySelector('#f-duration-label');
-        const updateDur = () => {
-          label.textContent = `${duration} 分鐘（${formatDuration(duration)}）`;
+        const durInput = el.querySelector('#f-stop-duration');
+        const durLabel = el.querySelector('#f-duration-label');
+        const durClear = el.querySelector('#btn-dur-clear');
+        const syncDurUi = (syncInput = true) => {
+          if (syncInput) durInput.value = duration ? String(duration) : '';
+          durLabel.textContent = duration ? formatDuration(duration) : '不顯示';
+          durClear.hidden = !duration;
         };
+        durInput.addEventListener('input', () => {
+          const raw = durInput.value.trim();
+          const n = Number(raw);
+          duration = raw !== '' && Number.isFinite(n) && n > 0 ? Math.min(1440, Math.round(n)) : null;
+          syncDurUi(false);
+        });
+        durClear.addEventListener('click', () => {
+          duration = null;
+          syncDurUi(true);
+        });
         el.querySelector('#btn-dur-minus').addEventListener('click', () => {
-          duration = Math.max(15, duration - 15);
-          updateDur();
+          if (!duration || duration <= 15) {
+            duration = null;
+          } else {
+            duration = Math.max(15, duration - 15);
+          }
+          syncDurUi(true);
         });
         el.querySelector('#btn-dur-plus').addEventListener('click', () => {
-          duration = Math.min(480, duration + 15);
-          updateDur();
+          duration = !duration ? 30 : Math.min(1440, duration + 15);
+          syncDurUi(true);
+        });
+
+        // 地點關鍵字即時搜尋
+        const titleInput = el.querySelector('#f-stop-title');
+        const addrInput = el.querySelector('#f-stop-addr');
+        const addrClear = el.querySelector('#btn-addr-clear');
+        const addrSearchBtn = el.querySelector('#btn-addr-search');
+        const coordBar = el.querySelector('#place-coord-bar');
+        const sugBox = el.querySelector('#place-suggestions');
+
+        const renderCoordBar = () => {
+          if (typeof selectedLat === 'number' && typeof selectedLng === 'number') {
+            coordBar.innerHTML = `<span class="place-coord-badge">${iconHtml('checkCircle')}<span>已鎖定地圖座標（${selectedLat.toFixed(4)}, ${selectedLng.toFixed(4)}）</span></span><button type="button" class="text-btn" id="btn-clear-coord" style="font-size:11.5px;">清除定位</button>`;
+            const clearCoordBtn = coordBar.querySelector('#btn-clear-coord');
+            if (clearCoordBtn) {
+              clearCoordBtn.addEventListener('click', () => {
+                selectedLat = null;
+                selectedLng = null;
+                renderCoordBar();
+              });
+            }
+          } else {
+            coordBar.innerHTML = '<span>輸入關鍵字會自動在地圖搜尋候選地點，點選即可帶入地址與座標</span>';
+          }
+        };
+        renderCoordBar();
+
+        const runPlaceSearch = async (immediate = false) => {
+          const q = addrInput.value.trim();
+          if (q.length < 2) {
+            if (immediate) showToast('請輸入至少 2 個字的地點關鍵字');
+            sugBox.hidden = true;
+            sugBox.innerHTML = '';
+            return;
+          }
+          if (searchController) {
+            try { searchController.abort(); } catch (_) {}
+          }
+          searchController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const seq = ++searchSeq;
+
+          sugBox.hidden = false;
+          sugBox.innerHTML = '<div class="place-sug-status">正在搜尋地圖地點...</div>';
+
+          const list = await searchPlacesAutocomplete(q, trip, searchController ? searchController.signal : undefined);
+          if (seq !== searchSeq) return;
+
+          if (!list.length) {
+            sugBox.innerHTML = '<div class="place-sug-status">找不到相符地點，可加上城市名重試，或直接保留手動輸入的地址</div>';
+            return;
+          }
+
+          sugBox.innerHTML = list.map((item, idx) => `
+            <button type="button" class="place-sug-item" data-place-idx="${idx}">
+              <span class="place-sug-icon">${iconHtml('mappin')}</span>
+              <span class="place-sug-text">
+                <span class="place-sug-title">${escapeHtml(item.title)}</span>
+                ${item.subtitle ? `<span class="place-sug-sub">${escapeHtml(item.subtitle)}</span>` : ''}
+              </span>
+            </button>
+          `).join('');
+
+          sugBox.querySelectorAll('[data-place-idx]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const picked = list[Number(btn.dataset.placeIdx)];
+              if (!picked) return;
+              if (!titleInput.value.trim() && picked.title) {
+                titleInput.value = picked.title;
+              }
+              addrInput.value = picked.address || picked.title;
+              addrClear.hidden = !addrInput.value.trim();
+              sugBox.hidden = true;
+              sugBox.innerHTML = '';
+
+              if (typeof picked.lat === 'number' && typeof picked.lng === 'number') {
+                selectedLat = picked.lat;
+                selectedLng = picked.lng;
+                renderCoordBar();
+                showToast(`已選取「${picked.title}」並鎖定座標`);
+              } else if (picked.placeId) {
+                const resolved = await resolveGooglePlaceCoords(picked.placeId);
+                if (resolved) {
+                  selectedLat = resolved.lat;
+                  selectedLng = resolved.lng;
+                  if (resolved.address) addrInput.value = resolved.address;
+                  renderCoordBar();
+                  showToast(`已選取「${picked.title}」並鎖定座標`);
+                }
+              }
+            });
+          });
+        };
+
+        addrInput.addEventListener('input', () => {
+          const val = addrInput.value.trim();
+          addrClear.hidden = !val;
+          // 手動改寫地址時，解除舊的座標鎖定，避免座標與新地址不一致
+          selectedLat = null;
+          selectedLng = null;
+          renderCoordBar();
+          clearTimeout(searchTimer);
+          if (val.length < 2) {
+            sugBox.hidden = true;
+            sugBox.innerHTML = '';
+            return;
+          }
+          searchTimer = setTimeout(() => runPlaceSearch(false), 380);
+        });
+
+        addrInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(searchTimer);
+            runPlaceSearch(true);
+          }
+        });
+
+        addrSearchBtn.addEventListener('click', () => {
+          clearTimeout(searchTimer);
+          runPlaceSearch(true);
+        });
+
+        addrClear.addEventListener('click', () => {
+          addrInput.value = '';
+          addrClear.hidden = true;
+          selectedLat = null;
+          selectedLng = null;
+          renderCoordBar();
+          sugBox.hidden = true;
+          sugBox.innerHTML = '';
+          addrInput.focus();
         });
       },
       onConfirm(el) {
+        clearTimeout(searchTimer);
+        if (searchController) {
+          try { searchController.abort(); } catch (_) {}
+        }
         const title = el.querySelector('#f-stop-title').value.trim();
         if (!title) {
           showToast('請輸入景點標題');
@@ -2216,32 +2759,43 @@ Strict style rules:
         const address = el.querySelector('#f-stop-addr').value.trim();
         const transitEstimate = el.querySelector('#f-stop-transit').value.trim();
         const notes = el.querySelector('#f-stop-notes').value.trim();
+        const rawDur = el.querySelector('#f-stop-duration').value.trim();
+        const parsedDur = rawDur !== '' ? Number(rawDur) : NaN;
+        const finalDuration = Number.isFinite(parsedDur) && parsedDur > 0 ? Math.min(1440, Math.round(parsedDur)) : null;
 
         if (isEdit) {
           const addrChanged = existingStop.address !== address || existingStop.title !== title;
           existingStop.title = title;
           existingStop.category = selectedCat;
           existingStop.startTime = startTime;
-          existingStop.durationMinutes = duration;
+          existingStop.durationMinutes = finalDuration;
           existingStop.address = address;
           existingStop.transitEstimate = transitEstimate;
           existingStop.notes = notes;
-          if (addrChanged) {
+          if (typeof selectedLat === 'number' && typeof selectedLng === 'number') {
+            existingStop.lat = selectedLat;
+            existingStop.lng = selectedLng;
+          } else if (addrChanged) {
             delete existingStop.lat;
             delete existingStop.lng;
           }
           showToast('已更新景點');
         } else {
-          day.stops.push({
+          const nextStop = {
             id: uid(),
             title,
             category: selectedCat,
             startTime,
-            durationMinutes: duration,
+            durationMinutes: finalDuration,
             transitEstimate,
             address,
             notes,
-          });
+          };
+          if (typeof selectedLat === 'number' && typeof selectedLng === 'number') {
+            nextStop.lat = selectedLat;
+            nextStop.lng = selectedLng;
+          }
+          day.stops.push(nextStop);
           showToast(`已加入「${title}」`);
         }
         saveState();
@@ -2381,7 +2935,7 @@ Strict style rules:
     return `
       <div class="map-popup-card">
         <div class="map-popup-title">D${day.dayIndex + 1} · #${seq} ${escapeHtml(stop.title)}</div>
-        <div class="map-popup-sub">${escapeHtml(stop.startTime)} · ${escapeHtml(stop.category)}${stop.durationMinutes ? ` · ${formatDuration(stop.durationMinutes)}` : ''}</div>
+        <div class="map-popup-sub">${escapeHtml(stop.startTime)} · ${escapeHtml(stop.category)}${Number(stop.durationMinutes) > 0 ? ` · ${formatDuration(stop.durationMinutes)}` : ''}</div>
         <div class="map-popup-links">
           <a class="mini-link-btn" href="${appleMapsUrl(stop, city)}" target="_blank" rel="noopener noreferrer">Apple 地圖</a>
           <a class="mini-link-btn" href="${googleMapsUrl(stop, city)}" target="_blank" rel="noopener noreferrer">Google 地圖</a>
@@ -2612,7 +3166,7 @@ Strict style rules:
         provider = 'maplibre';
       } else {
         try {
-          const gUrl = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.googleApiKey)}&language=zh-TW`;
+          const gUrl = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.googleApiKey)}&libraries=places&language=zh-TW`;
           await loadExternalScript(gUrl);
           if (ui.mapSessionId !== sessionId) return;
           if (!(window.google && window.google.maps)) throw new Error('Google Maps 載入失敗');
@@ -3850,6 +4404,14 @@ Strict style rules:
             </div>
           </div>
 
+          <button type="button" class="settings-row-btn" id="btn-font-picker">
+            <span class="settings-row-left">${iconHtml('typeFont')}<span>字體設定</span></span>
+            <span class="api-key-row">
+              <span class="api-badge ${state.fontFamily && state.fontFamily !== 'system' ? 'active' : ''}">${escapeHtml(getFontOption(state.fontFamily).label)}</span>
+              ${iconHtml('chevronRight', 'chevron')}
+            </span>
+          </button>
+
           <button type="button" class="settings-row-btn" id="btn-ai-key">
             <span class="settings-row-left">${iconHtml('sparkles')}<span>AI 功能設定（Gemini Key）</span></span>
             <span class="api-key-row">
@@ -3905,6 +4467,7 @@ Strict style rules:
       });
     }
 
+    document.getElementById('btn-font-picker').addEventListener('click', openFontPickerModal);
     document.getElementById('btn-ai-key').addEventListener('click', openAiKeyModal);
     document.getElementById('btn-profile-map-config').addEventListener('click', openMapConfigModal);
 
@@ -3933,17 +4496,24 @@ Strict style rules:
             return;
           }
 
-          showToast(`發現新版 ${remote.version}，正在更新...`);
+          // 更新前先安全同步本機資料至 localStorage 備份與 IndexedDB（絕不影響手機既有資料）
+          saveState(state);
+          try {
+            await idbSetState(JSON.stringify(state));
+          } catch (_) {}
+
+          showToast(`發現新版 ${remote.version}，已保存本機資料，正在更新...`);
           if ('serviceWorker' in navigator) {
             const regs = await navigator.serviceWorker.getRegistrations();
             await Promise.all(regs.map((r) => r.unregister()));
           }
           if ('caches' in window) {
             const keys = await caches.keys();
-            await Promise.all(keys.map((k) => caches.delete(k)));
+            // 僅清除程式快取，保留已下載的字體快取與所有使用者本機資料
+            await Promise.all(keys.filter((k) => !k.startsWith('transittrip-fonts')).map((k) => caches.delete(k)));
           }
           const cleanUrl = `${location.origin}${location.pathname}?_u=${Date.now()}`;
-          setTimeout(() => location.replace(cleanUrl), 300);
+          setTimeout(() => location.replace(cleanUrl), 350);
         } catch (_) {
           showToast('無法連線檢查更新，請確認網路狀態');
           checkBtn.disabled = false;
@@ -3993,6 +4563,57 @@ Strict style rules:
     });
   }
 
+  function openFontPickerModal() {
+    let draftFont = getFontOption(state.fontFamily).key;
+    openModal({
+      title: '字體設定',
+      confirmText: '套用',
+      bodyHtml: `
+        <div class="font-option-list" id="font-option-list">
+          ${FONT_OPTIONS.map((f) => `
+            <button type="button" class="font-option-card ${f.key === draftFont ? 'active' : ''}" data-font-key="${f.key}">
+              <div class="font-option-main">
+                <div class="font-option-head">
+                  <span class="font-option-name" style="font-family:${f.previewFamily};">${escapeHtml(f.label)}</span>
+                  <span class="font-option-sub">${escapeHtml(f.sub)}</span>
+                </div>
+                <div class="font-option-sample" style="font-family:${f.previewFamily};">旅途風景 · 東京 5 日 · 10:30</div>
+              </div>
+              <span class="font-option-check">${iconHtml('check')}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="caption" style="margin-top:12px;line-height:1.55;">
+          首次切換自訂字體時會下載該字體檔並快取於裝置中，之後離線與更新都能直接秒開使用。
+        </div>
+      `,
+      onMount(el) {
+        el.querySelectorAll('[data-font-key]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            draftFont = btn.dataset.fontKey;
+            el.querySelectorAll('[data-font-key]').forEach((b) => b.classList.toggle('active', b === btn));
+          });
+        });
+      },
+      onConfirm() {
+        const opt = getFontOption(draftFont);
+        state.fontFamily = opt.key;
+        applyAppearance();
+        saveState();
+        render();
+        if (opt.fullFamily && document.fonts && document.fonts.load) {
+          showToast(`已切換「${opt.label}」，首次載入中...`);
+          document.fonts.load(`16px "${opt.fullFamily}"`).then(() => {
+            showToast(`「${opt.label}」字體已套用完成`);
+          }).catch(() => {});
+        } else {
+          showToast(`已切換為${opt.label}`);
+        }
+        return true;
+      },
+    });
+  }
+
   function openAiKeyModal() {
     const currentKey = getGeminiApiKey();
     openModal({
@@ -4031,6 +4652,8 @@ Strict style rules:
       exportedAt: new Date().toISOString(),
       userName: state.userName || 'K',
       userAvatar: state.userAvatar || '',
+      appearance: state.appearance || 'system',
+      fontFamily: state.fontFamily || 'system',
       countryFlags: state.countryFlags || {},
       trips: state.trips.map((t) => ({
         title: t.title,
@@ -4047,11 +4670,12 @@ Strict style rules:
             const [hh, mm] = (s.startTime || '09:00').split(':').map(Number);
             const dt = parseYMD(d.date);
             dt.setHours(hh || 0, mm || 0, 0, 0);
+            const dur = Number(s.durationMinutes);
             return {
               title: s.title,
               category: s.category || '其他',
               startTime: dt.toISOString(),
-              durationMinutes: Number(s.durationMinutes || 60),
+              durationMinutes: Number.isFinite(dur) && dur > 0 ? Math.round(dur) : null,
               transitEstimate: s.transitEstimate || '',
               address: s.address || '',
               notes: s.notes || '',
@@ -4125,6 +4749,12 @@ Strict style rules:
 
         state.userName = data.userName || state.userName || 'K';
         if (typeof data.userAvatar === 'string') state.userAvatar = data.userAvatar;
+        if (typeof data.appearance === 'string' && APPEARANCES.some((a) => a.key === data.appearance)) {
+          state.appearance = data.appearance;
+        }
+        if (typeof data.fontFamily === 'string' && FONT_OPTIONS.some((f) => f.key === data.fontFamily)) {
+          state.fontFamily = data.fontFamily;
+        }
         if (data.countryFlags && typeof data.countryFlags === 'object') state.countryFlags = data.countryFlags;
         state.trips = data.trips.map((t) => {
           const sDate = normalizeYMD(t.startDate);
@@ -4134,17 +4764,20 @@ Strict style rules:
                 id: uid(),
                 dayIndex: typeof d.dayIndex === 'number' ? d.dayIndex : idx,
                 date: normalizeYMD(d.date || addDaysYMD(sDate, idx)),
-                stops: (d.stops || []).map((s) => ({
-                  id: uid(),
-                  title: s.title || '未命名站點',
-                  category: s.category || '其他',
-                  startTime: normalizeHHMM(s.startTime),
-                  durationMinutes: Number(s.durationMinutes || 60),
-                  transitEstimate: s.transitEstimate || '',
-                  address: s.address || '',
-                  notes: s.notes || '',
-                  ...(typeof s.lat === 'number' && typeof s.lng === 'number' ? { lat: s.lat, lng: s.lng } : {}),
-                })),
+                stops: (d.stops || []).map((s) => {
+                  const dur = Number(s.durationMinutes);
+                  return {
+                    id: uid(),
+                    title: s.title || '未命名站點',
+                    category: s.category || '其他',
+                    startTime: normalizeHHMM(s.startTime),
+                    durationMinutes: Number.isFinite(dur) && dur > 0 ? Math.round(dur) : null,
+                    transitEstimate: s.transitEstimate || '',
+                    address: s.address || '',
+                    notes: s.notes || '',
+                    ...(typeof s.lat === 'number' && typeof s.lng === 'number' ? { lat: s.lat, lng: s.lng } : {}),
+                  };
+                }),
               }))
             : buildDaysRange(sDate, eDate);
           return {
