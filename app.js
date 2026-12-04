@@ -11,8 +11,40 @@
   const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v2';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.18';
-  const APP_BUILD_TIME = '2026/12/03 22:50';
+  const APP_VERSION = 'v1.19';
+  const APP_BUILD_TIME = '2026/12/04 21:05';
+
+  const COUNTRY_UTC_OFFSET = {
+    TW: 8, HK: 8, MO: 8, CN: 8, SG: 8, MY: 8, PH: 8,
+    JP: 9, KR: 9,
+    TH: 7, VN: 7, ID: 7,
+    AU: 10, NZ: 12,
+    GB: 0, FR: 1, IT: 1, DE: 1, CH: 1, ES: 1, NL: 1,
+    US: -8, CA: -8,
+  };
+
+  const TIMEZONE_OPTIONS = [
+    { value: '', label: '自動判斷（依地點／座標）' },
+    { value: '8', label: 'UTC+8 台北／香港／新加坡' },
+    { value: '9', label: 'UTC+9 東京／大阪／首爾' },
+    { value: '7', label: 'UTC+7 曼谷／越南' },
+    { value: '10', label: 'UTC+10 雪梨／墨爾本／關島' },
+    { value: '11', label: 'UTC+11 雪梨（夏令）' },
+    { value: '12', label: 'UTC+12 奧克蘭' },
+    { value: '13', label: 'UTC+13 奧克蘭（夏令）' },
+    { value: '5.5', label: 'UTC+5:30 印度' },
+    { value: '4', label: 'UTC+4 杜拜／阿布達比' },
+    { value: '3', label: 'UTC+3 伊斯坦堡' },
+    { value: '2', label: 'UTC+2 歐洲夏令／雅典／赫爾辛基' },
+    { value: '1', label: 'UTC+1 巴黎／羅馬／柏林／蘇黎世' },
+    { value: '0', label: 'UTC+0 倫敦／冰島／里斯本' },
+    { value: '-4', label: 'UTC-4 美東（夏令）' },
+    { value: '-5', label: 'UTC-5 紐約／多倫多' },
+    { value: '-6', label: 'UTC-6 芝加哥／墨西哥城' },
+    { value: '-7', label: 'UTC-7 美西（夏令）／丹佛' },
+    { value: '-8', label: 'UTC-8 洛杉磯／舊金山／溫哥華' },
+    { value: '-10', label: 'UTC-10 夏威夷' },
+  ];
 
   const ISO2_TO_ISO3 = {
     JP: 'JPN', TW: 'TWN', KR: 'KOR', TH: 'THA', VN: 'VNM', SG: 'SGP',
@@ -766,8 +798,87 @@ Strict style rules:
     return [...(trip.days || [])].sort((a, b) => a.dayIndex - b.dayIndex);
   }
 
-  function getSortedStops(day) {
-    return [...(day.stops || [])].sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
+  function formatDateTimeNow() {
+    const d = new Date();
+    return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function formatUtcOffset(offset) {
+    if (typeof offset !== 'number' || !Number.isFinite(offset)) return '';
+    const sign = offset >= 0 ? '+' : '-';
+    const abs = Math.abs(offset);
+    const hrs = Math.floor(abs);
+    const mins = Math.round((abs - hrs) * 60);
+    return mins > 0 ? `UTC${sign}${hrs}:${pad2(mins)}` : `UTC${sign}${hrs}`;
+  }
+
+  function parseTimeMinutes(hhmm) {
+    const m = String(hhmm || '00:00').match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return 0;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  function inferStopUtcOffset(stop, trip) {
+    if (stop && typeof stop.utcOffset === 'number' && Number.isFinite(stop.utcOffset)) {
+      return stop.utcOffset;
+    }
+    const text = `${(stop && stop.title) || ''} ${(stop && stop.address) || ''}`.toLowerCase();
+    if (/台灣|臺灣|台北|臺北|桃園|小港|台中|臺中|高雄|松山機場|香港|澳門|新加坡|吉隆坡|馬來西亞|峇里|taiwan|taipei|taoyuan|hong kong|macau|singapore|\btpe\b|\bhkg\b|\bsin\b/.test(text)) return 8;
+    if (/日本|東京|成田|羽田|大阪|關西|京都|札幌|新千歲|北海道|沖繩|那霸|福岡|名古屋|橫濱|箱根|輕井澤|神戶|淺草|新宿|澀谷|渋谷|原宿|築地|表參道|下北澤|韓國|首爾|仁川|金浦|釜山|濟州|japan|tokyo|narita|haneda|osaka|kyoto|korea|seoul|incheon|\bnrt\b|\bhnd\b|\bkix\b|\bicn\b/.test(text)) return 9;
+    if (/泰國|曼谷|素萬那普|廊曼|清邁|普吉|越南|河內|胡志明|峴港|thailand|bangkok|vietnam|hanoi|\bbkk\b|\bdmk\b|\bsgn\b/.test(text)) return 7;
+    if (/雪梨|墨爾本|布里斯本|澳洲|關島|sydney|melbourne|brisbane|guam|\bsyd\b|\bmel\b/.test(text)) return 10;
+    if (/奧克蘭|紐西蘭|基督城|auckland|new zealand|\bakl\b/.test(text)) return 12;
+    if (/倫敦|希斯洛|蓋威克|英國|愛丁堡|冰島|雷克雅維克|里斯本|葡萄牙|london|heathrow|gatwick|uk|iceland|lisbon|\blhr\b|\blgw\b/.test(text)) return 0;
+    if (/巴黎|戴高樂|法國|羅馬|米蘭|威尼斯|佛羅倫斯|義大利|柏林|法蘭克福|慕尼黑|德國|蘇黎世|日內瓦|瑞士|阿姆斯特丹|荷蘭|馬德里|巴塞隆納|西班牙|維也納|奧地利|布拉格|捷克|paris|cdg|france|rome|milan|italy|berlin|frankfurt|munich|germany|zurich|switzerland|amsterdam|spain|vienna|prague/.test(text)) return 1;
+    if (/雅典|希臘|赫爾辛基|芬蘭|開羅|埃及|athens|helsinki|cairo/.test(text)) return 2;
+    if (/伊斯坦堡|土耳其|istanbul|turkey/.test(text)) return 3;
+    if (/杜拜|阿布達比|dubai|abu dhabi|\bdxb\b/.test(text)) return 4;
+    if (/紐約|甘迺迪|多倫多|波士頓|華盛頓|邁阿密|蒙特婁|new york|\bjfk\b|\bewr\b|toronto|\byyz\b|boston|miami/.test(text)) return -5;
+    if (/芝加哥|達拉斯|休士頓|墨西哥|chicago|\bord\b|dallas|houston|mexico/.test(text)) return -6;
+    if (/丹佛|鳳凰城|鹽湖城|denver|phoenix/.test(text)) return -7;
+    if (/洛杉磯|舊金山|西雅圖|溫哥華|拉斯維加斯|聖地牙哥|los angeles|\blax\b|san francisco|\bsfo\b|seattle|vancouver|\byvr\b|las vegas/.test(text)) return -8;
+    if (/夏威夷|檀香山|hawaii|honolulu|\bhnl\b/.test(text)) return -10;
+
+    if (stop && typeof stop.lng === 'number' && Number.isFinite(stop.lng)) {
+      return Math.max(-11, Math.min(12, Math.round(stop.lng / 15)));
+    }
+    if (trip) {
+      const cc = resolveCountryCode(trip.country || trip.city || '');
+      if (cc && typeof COUNTRY_UTC_OFFSET[cc] === 'number') return COUNTRY_UTC_OFFSET[cc];
+    }
+    return null;
+  }
+
+  function getSortedStops(day, trip = null) {
+    const raw = Array.isArray(day && day.stops) ? day.stops : [];
+    if (day && day.manualOrder) {
+      return [...raw];
+    }
+    const items = raw.map((stop, idx) => ({
+      stop,
+      idx,
+      localMins: parseTimeMinutes(stop.startTime),
+      offset: inferStopUtcOffset(stop, trip),
+    }));
+
+    const validOffsets = items.map((x) => x.offset).filter((o) => typeof o === 'number');
+    const uniqueOffsets = new Set(validOffsets);
+    const hasMixedTz = uniqueOffsets.size > 1;
+    const defaultOffset = validOffsets.length > 0 ? validOffsets[0] : 0;
+
+    items.sort((a, b) => {
+      if (hasMixedTz) {
+        const oa = typeof a.offset === 'number' ? a.offset : defaultOffset;
+        const ob = typeof b.offset === 'number' ? b.offset : defaultOffset;
+        const ua = a.localMins - oa * 60;
+        const ub = b.localMins - ob * 60;
+        if (ua !== ub) return ua - ub;
+      } else if (a.localMins !== b.localMins) {
+        return a.localMins - b.localMins;
+      }
+      return a.idx - b.idx;
+    });
+    return items.map((x) => x.stop);
   }
 
   function getTripTotalStops(trip) {
@@ -2042,12 +2153,13 @@ Strict style rules:
       pushView({ view: 'map', tripId: trip.id, filterDayIndex: null });
     });
     document.getElementById('go-weather').addEventListener('click', () => {
+      const saved = trip.weatherReport;
       pushView({
         view: 'weather',
         tripId: trip.id,
-        queryPlace: trip.city || trip.country || '東京',
-        startDate: trip.startDate,
-        endDate: trip.endDate,
+        queryPlace: (saved && saved.queryPlace) || trip.city || trip.country || '東京',
+        startDate: (saved && saved.startDate) || trip.startDate,
+        endDate: (saved && saved.endDate) || trip.endDate,
       });
     });
     document.getElementById('go-transport').addEventListener('click', () => {
@@ -2188,7 +2300,7 @@ Strict style rules:
     return toYMD(d);
   }
 
-  async function fetchWeatherSummary(place, startDate, endDate) {
+  async function fetchWeatherSummary(place, startDate, endDate, forceRefresh = false) {
     const sDate = startDate || toYMD(new Date());
     let eDate = endDate && endDate >= sDate ? endDate : sDate;
     // 最多查詢 16 天，避免過長區間造成 API 超限
@@ -2199,7 +2311,7 @@ Strict style rules:
     const cacheKey = `${place.trim().toLowerCase()}|${sDate}|${eDate}`;
     const cache = loadWeatherCache();
     const cached = cache[cacheKey];
-    if (cached && cached.fetchedAt && Date.now() - cached.fetchedAt < 3 * 3600 * 1000) {
+    if (!forceRefresh && cached && cached.fetchedAt && Date.now() - cached.fetchedAt < 3 * 3600 * 1000) {
       return cached.data;
     }
 
@@ -2384,10 +2496,10 @@ Strict style rules:
       return;
     }
 
-    const qPlace = sub.queryPlace || trip.city || trip.country || '東京';
-    const qStart = sub.startDate || trip.startDate;
-    const qEnd = sub.endDate || trip.endDate;
-    const hasAiKey = Boolean(getGeminiApiKey());
+    const savedReport = trip.weatherReport && trip.weatherReport.weather ? trip.weatherReport : null;
+    const qPlace = sub.queryPlace || (savedReport && savedReport.queryPlace) || trip.city || trip.country || '東京';
+    const qStart = sub.startDate || (savedReport && savedReport.startDate) || trip.startDate;
+    const qEnd = sub.endDate || (savedReport && savedReport.endDate) || trip.endDate;
 
     root.innerHTML = `
       <div>
@@ -2413,12 +2525,12 @@ Strict style rules:
                 <input class="form-input" type="date" id="w-end" value="${escapeHtml(qEnd)}" min="${escapeHtml(qStart)}" />
               </div>
             </div>
-            <button type="button" class="primary-btn" id="btn-fetch-weather">查詢氣候與穿搭推薦</button>
+            <button type="button" class="primary-btn" id="btn-fetch-weather">${savedReport ? '重新查詢並更新' : '查詢氣候與穿搭推薦'}</button>
           </section>
 
           <div id="weather-result-area">
             <div class="info-card" style="text-align:center;color:var(--text-2);font-size:13.5px;">
-              正在取得「${escapeHtml(qPlace)}」的氣候資料與穿搭建議...
+              ${savedReport ? '正在載入已保存的氣候與穿搭資訊...' : `首次進入，正在為你生成「${escapeHtml(qPlace)}」的氣候與穿搭建議...`}
             </div>
           </div>
         </div>
@@ -2437,7 +2549,111 @@ Strict style rules:
       if (endEl.value < startEl.value) endEl.value = startEl.value;
     });
 
-    const loadWeather = async () => {
+    const renderSavedWeatherReport = (report, aiPending = false) => {
+      const w = report.weather;
+      const outfit = Array.isArray(report.outfit) ? report.outfit : buildOutfitRecommendations(w);
+      const modeLabel =
+        w.mode === 'forecast' ? '即時天氣預報' :
+        w.mode === 'historical-ref' ? '去年同期氣候參考' :
+        '歷史實測氣候';
+      const subDateLine = w.mode === 'historical-ref' && w.refRange
+        ? `${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天 · 參考 ${w.refRange}）`
+        : `${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天）`;
+
+      let aiSectionHtml = '';
+      if (aiPending) {
+        aiSectionHtml = `
+          <div class="outfit-ai-box">
+            <div class="outfit-ai-head">${iconHtml('sparkles')}<span>AI 細化穿搭建議</span></div>
+            <div>AI 正在依據氣溫與降雨自動生成更貼心的穿搭與打包建議...</div>
+          </div>
+        `;
+      } else if (report.aiOutfit) {
+        aiSectionHtml = `
+          <div class="outfit-ai-box">
+            <div class="outfit-ai-head">${iconHtml('sparkles')}<span>AI 細化穿搭建議</span></div>
+            <div>${escapeHtml(report.aiOutfit)}</div>
+          </div>
+        `;
+      } else if (report.aiStatus === 'error' && report.aiError) {
+        aiSectionHtml = `
+          <div class="outfit-ai-box" style="color:var(--text-2);">
+            <div class="outfit-ai-head">${iconHtml('sparkles')}<span>AI 細化穿搭建議</span></div>
+            <div>本次 AI 建議暫時無法取得（${escapeHtml(report.aiError)}），之後可點上方「重新查詢並更新」重試。</div>
+          </div>
+        `;
+      } else if (!getGeminiApiKey()) {
+        aiSectionHtml = `<div class="caption" style="margin-top:10px;line-height:1.5;">若至「個人 → AI 功能設定」填入 Gemini Key，按下上方「重新查詢並更新」時將一併自動生成 AI 細化穿搭建議。</div>`;
+      } else {
+        aiSectionHtml = `<div class="caption" style="margin-top:10px;line-height:1.5;">尚未產生 AI 細化穿搭建議；為節省 AI 用量不會自動呼叫，需要時請點上方「重新查詢並更新」。</div>`;
+      }
+
+      areaEl.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <section class="weather-summary-card">
+            <div class="weather-summary-top">
+              <div class="weather-summary-head">
+                <div class="weather-place-title">${escapeHtml(toTraditionalChinese(w.placeLabel))}</div>
+                <span class="weather-mode-pill ${w.mode === 'forecast' ? 'live' : ''}">${escapeHtml(modeLabel)}</span>
+              </div>
+              <div class="caption">${escapeHtml(subDateLine)}</div>
+            </div>
+            <div class="weather-metrics-grid">
+              <div class="weather-metric-box">
+                <div class="weather-metric-val">${w.avgMin}–${w.avgMax}°C</div>
+                <div class="weather-metric-lbl">平均日夜溫度</div>
+              </div>
+              <div class="weather-metric-box">
+                <div class="weather-metric-val">${w.lowest}° / ${w.highest}°C</div>
+                <div class="weather-metric-lbl">最低 / 最高溫</div>
+              </div>
+              <div class="weather-metric-box">
+                <div class="weather-metric-val">${w.rainyDays} 天</div>
+                <div class="weather-metric-lbl">預估降雨天數</div>
+              </div>
+            </div>
+            <div class="weather-gen-time">
+              <span>資訊產生時間：${escapeHtml(report.generatedAt || '剛剛')}</span>
+              <span>不會自動重查，按上方按鈕更新</span>
+            </div>
+          </section>
+
+          <section class="outfit-card">
+            <div class="outfit-header">
+              <div class="outfit-title">${iconHtml('shirt')}<span>穿搭推薦整理</span></div>
+            </div>
+            <div class="outfit-list">
+              ${outfit.map((o) => `
+                <div class="outfit-row">
+                  <span class="outfit-tag">${escapeHtml(o.tag)}</span>
+                  <span class="outfit-text">${escapeHtml(o.text)}</span>
+                </div>
+              `).join('')}
+            </div>
+            ${aiSectionHtml}
+          </section>
+
+          <div class="trip-sub-section-title">每日天氣預覽</div>
+          <div class="weather-daily-list">
+            ${w.days.map((d) => `
+              <div class="weather-day-row">
+                <div class="weather-day-date">${formatWeekday(d.date)}</div>
+                <div class="weather-day-desc">
+                  <span>${d.icon}</span>
+                  <span>${escapeHtml(d.desc)}</span>
+                </div>
+                <div class="weather-day-temp">
+                  <div>${d.tMin !== null ? d.tMin : '--'}° / ${d.tMax !== null ? d.tMax : '--'}°C</div>
+                  ${d.rainProb !== null ? `<div class="weather-day-rain">降雨 ${d.rainProb}%</div>` : (d.rainMm > 0 ? `<div class="weather-day-rain">${d.rainMm} mm</div>` : '')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    const generateAndSaveWeather = async (isManualRefresh) => {
       const p = placeEl.value.trim();
       const s = startEl.value || qStart;
       const e = endEl.value >= s ? endEl.value : s;
@@ -2449,119 +2665,78 @@ Strict style rules:
       sub.startDate = s;
       sub.endDate = e;
       btnEl.disabled = true;
-      btnEl.textContent = '查詢中...';
-      areaEl.innerHTML = `<div class="info-card" style="text-align:center;color:var(--text-2);font-size:13.5px;">正在查詢「${escapeHtml(p)}」的氣候與穿搭整理...</div>`;
+      btnEl.textContent = '查詢與生成中...';
+      areaEl.innerHTML = `<div class="info-card" style="text-align:center;color:var(--text-2);font-size:13.5px;">正在查詢「${escapeHtml(p)}」的氣候資料與穿搭建議...</div>`;
 
       try {
-        const w = await fetchWeatherSummary(p, s, e);
+        const w = await fetchWeatherSummary(p, s, e, isManualRefresh);
         const outfit = buildOutfitRecommendations(w);
-        const modeLabel =
-          w.mode === 'forecast' ? '即時天氣預報' :
-          w.mode === 'historical-ref' ? '去年同期氣候參考' :
-          '歷史實測氣候';
-        const subDateLine = w.mode === 'historical-ref' && w.refRange
-          ? `${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天 · 參考 ${w.refRange}）`
-          : `${formatMD(w.startDate)}–${formatMD(w.endDate)}（共 ${w.days.length} 天）`;
+        const hasAiKey = Boolean(getGeminiApiKey());
+        const report = {
+          queryPlace: p,
+          startDate: s,
+          endDate: e,
+          weather: w,
+          outfit,
+          aiOutfit: '',
+          aiStatus: hasAiKey ? 'pending' : 'no-key',
+          aiError: '',
+          generatedAt: formatDateTimeNow(),
+        };
 
-        areaEl.innerHTML = `
-          <div style="display:flex;flex-direction:column;gap:14px;">
-            <section class="weather-summary-card">
-              <div class="weather-summary-top">
-                <div class="weather-summary-head">
-                  <div class="weather-place-title">${escapeHtml(toTraditionalChinese(w.placeLabel))}</div>
-                  <span class="weather-mode-pill ${w.mode === 'forecast' ? 'live' : ''}">${escapeHtml(modeLabel)}</span>
-                </div>
-                <div class="caption">${escapeHtml(subDateLine)}</div>
-              </div>
-              <div class="weather-metrics-grid">
-                <div class="weather-metric-box">
-                  <div class="weather-metric-val">${w.avgMin}–${w.avgMax}°C</div>
-                  <div class="weather-metric-lbl">平均日夜溫度</div>
-                </div>
-                <div class="weather-metric-box">
-                  <div class="weather-metric-val">${w.lowest}° / ${w.highest}°C</div>
-                  <div class="weather-metric-lbl">最低 / 最高溫</div>
-                </div>
-                <div class="weather-metric-box">
-                  <div class="weather-metric-val">${w.rainyDays} 天</div>
-                  <div class="weather-metric-lbl">預估降雨天數</div>
-                </div>
-              </div>
-            </section>
+        // 先呈現氣候與基礎穿搭（若有 Gemini Key 則於本次生成一併自動產生 AI 細化建議）
+        trip.weatherReport = report;
+        saveState();
+        renderSavedWeatherReport(report, hasAiKey);
 
-            <section class="outfit-card">
-              <div class="outfit-header">
-                <div class="outfit-title">${iconHtml('shirt')}<span>穿搭推薦整理</span></div>
-                ${hasAiKey ? `<button type="button" class="pill-action-btn" id="btn-ai-outfit">${iconHtml('sparkles')}<span>AI 細化建議</span></button>` : ''}
-              </div>
-              <div class="outfit-list">
-                ${outfit.map((o) => `
-                  <div class="outfit-row">
-                    <span class="outfit-tag">${escapeHtml(o.tag)}</span>
-                    <span class="outfit-text">${escapeHtml(o.text)}</span>
-                  </div>
-                `).join('')}
-              </div>
-              <div class="outfit-ai-box" id="weather-ai-outfit-box" hidden></div>
-            </section>
-
-            <div class="trip-sub-section-title">每日天氣預覽</div>
-            <div class="weather-daily-list">
-              ${w.days.map((d) => `
-                <div class="weather-day-row">
-                  <div class="weather-day-date">${formatWeekday(d.date)}</div>
-                  <div class="weather-day-desc">
-                    <span>${d.icon}</span>
-                    <span>${escapeHtml(d.desc)}</span>
-                  </div>
-                  <div class="weather-day-temp">
-                    <div>${d.tMin !== null ? d.tMin : '--'}° / ${d.tMax !== null ? d.tMax : '--'}°C</div>
-                    ${d.rainProb !== null ? `<div class="weather-day-rain">降雨 ${d.rainProb}%</div>` : (d.rainMm > 0 ? `<div class="weather-day-rain">${d.rainMm} mm</div>` : '')}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-
-        const aiOutfitBtn = document.getElementById('btn-ai-outfit');
-        if (aiOutfitBtn) {
-          aiOutfitBtn.addEventListener('click', async () => {
-            const box = document.getElementById('weather-ai-outfit-box');
-            aiOutfitBtn.disabled = true;
-            box.hidden = false;
-            box.textContent = 'AI 正在依據氣溫與降雨為你整理更貼心的穿搭建議...';
-            try {
-              const summaryPrompt = `請用繁體中文、簡潔條列 4–5 點，針對「${w.placeLabel}」於 ${w.startDate} 至 ${w.endDate}（平均低溫 ${w.avgMin}°C、平均高溫 ${w.avgMax}°C、最低 ${w.lowest}°C、最高 ${w.highest}°C、降雨天數 ${w.rainyDays} 天、最大風速 ${w.maxWind} km/h）提供實用的旅遊穿搭與打包建議（不要用 markdown 標題符號）。`;
-              const text = await askGeminiText(summaryPrompt);
-              box.textContent = text;
-            } catch (err) {
-              box.textContent = `AI 建議暫時無法取得：${err.message}`;
-            } finally {
-              aiOutfitBtn.disabled = false;
-            }
-          });
+        if (hasAiKey) {
+          try {
+            const summaryPrompt = `請用繁體中文、簡潔條列 4–5 點，針對「${toTraditionalChinese(w.placeLabel)}」於 ${w.startDate} 至 ${w.endDate}（平均低溫 ${w.avgMin}°C、平均高溫 ${w.avgMax}°C、最低 ${w.lowest}°C、最高 ${w.highest}°C、降雨天數 ${w.rainyDays} 天、最大風速 ${w.maxWind} km/h）提供實用的旅遊穿搭與打包建議（不要用 markdown 標題符號或星號粗體）。`;
+            const aiText = await askGeminiText(summaryPrompt);
+            report.aiOutfit = aiText;
+            report.aiStatus = 'done';
+            report.generatedAt = formatDateTimeNow();
+          } catch (aiErr) {
+            report.aiStatus = 'error';
+            report.aiError = aiErr.message || '連線失敗';
+          }
+          trip.weatherReport = report;
+          saveState();
+          // 僅在仍停留於此氣候頁時刷新畫面
+          if (document.getElementById('weather-result-area') === areaEl) {
+            renderSavedWeatherReport(report, false);
+          }
         }
+
+        if (isManualRefresh) showToast('已重新整理氣候與穿搭資訊');
       } catch (err) {
         areaEl.innerHTML = `<div class="info-card" style="text-align:center;color:var(--danger);font-size:13.5px;">${escapeHtml(err.message || '無法取得氣候資訊')}</div>`;
       } finally {
-        btnEl.disabled = false;
-        btnEl.textContent = '查詢氣候與穿搭推薦';
+        if (document.getElementById('btn-fetch-weather') === btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = trip.weatherReport ? '重新查詢並更新' : '查詢氣候與穿搭推薦';
+        }
       }
     };
 
-    btnEl.addEventListener('click', loadWeather);
+    btnEl.addEventListener('click', () => generateAndSaveWeather(true));
     placeEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') loadWeather();
+      if (e.key === 'Enter') generateAndSaveWeather(true);
     });
-    loadWeather();
+
+    // 只有第一次還沒產生過資訊時才自動生成；之後再進入一律直接呈現已保存內容，不自動重查
+    if (savedReport) {
+      renderSavedWeatherReport(savedReport, false);
+    } else {
+      generateAndSaveWeather(false);
+    }
   }
 
   // ─── 3B. 整趟旅程交通資訊整理 (TripTransportView) ───
   function getTimelineTransportStops(trip) {
     const out = [];
     getSortedDays(trip).forEach((day) => {
-      getSortedStops(day).forEach((stop) => {
+      getSortedStops(day, trip).forEach((stop) => {
         if (stop.category === '機場' || stop.category === '火車/轉運') {
           out.push({ day, stop });
         }
@@ -2799,7 +2974,7 @@ Strict style rules:
   function getTimelineStayStops(trip) {
     const out = [];
     getSortedDays(trip).forEach((day) => {
-      getSortedStops(day).forEach((stop) => {
+      getSortedStops(day, trip).forEach((stop) => {
         if (stop.category === '住宿') {
           out.push({ day, stop });
         }
@@ -3723,7 +3898,7 @@ Strict style rules:
           ${days.map((day) => {
             const color = dayColor(day.dayIndex);
             const isExp = expanded.has(day.dayIndex);
-            const stops = getSortedStops(day);
+            const stops = getSortedStops(day, trip);
             const isLastDay = day.dayIndex >= totalDays - 1;
             return `
               <div class="sysmap-day">
@@ -3792,7 +3967,9 @@ Strict style rules:
     }
     sub.dayIndex = currentDay.dayIndex;
     const color = dayColor(currentDay.dayIndex);
-    const stops = getSortedStops(currentDay);
+    const stops = getSortedStops(currentDay, trip);
+    const inferredOffsets = stops.map((s) => inferStopUtcOffset(s, trip)).filter((o) => typeof o === 'number');
+    const dayHasMixedTz = new Set(inferredOffsets).size > 1;
 
     root.innerHTML = `
       <div>
@@ -3829,6 +4006,13 @@ Strict style rules:
             ` : ''}
           </div>
 
+          ${sub.isEditing && currentDay.manualOrder ? `
+            <div class="day-order-bar">
+              <span>目前為手動排序（系統圖同步依此順序顯示）</span>
+              <button type="button" class="text-btn" id="btn-reset-auto-order" style="font-size:12px;">恢復依時區時間排序</button>
+            </div>
+          ` : ''}
+
           <div class="timeline-list">
             ${stops.length === 0 ? `
               <div class="empty-state-center">
@@ -3838,9 +4022,14 @@ Strict style rules:
             ` : stops.map((stop, idx) => {
               const isLast = idx === stops.length - 1;
               const addrUrl = googleMapsUrl(stop, trip.city);
+              const effTz = inferStopUtcOffset(stop, trip);
+              const showTzBadge = typeof stop.utcOffset === 'number' || (dayHasMixedTz && typeof effTz === 'number');
               return `
                 <div class="timeline-row">
-                  <div class="timeline-time">${escapeHtml(stop.startTime || '09:00')}</div>
+                  <div class="timeline-time-col">
+                    <div class="timeline-time">${escapeHtml(stop.startTime || '09:00')}</div>
+                    ${showTzBadge ? `<span class="timeline-tz-badge">${escapeHtml(formatUtcOffset(effTz))}</span>` : ''}
+                  </div>
                   <div class="timeline-rail">
                     <div class="timeline-node" style="color:${color};">
                       ${iconHtml(categoryIconName(stop.category))}
@@ -3857,6 +4046,8 @@ Strict style rules:
                       </div>
                       ${sub.isEditing ? `
                         <div class="stop-edit-actions">
+                          <button type="button" class="stop-reorder-btn" data-move-stop-up="${stop.id}" aria-label="上移景點" ${idx === 0 ? 'disabled' : ''}>${iconHtml('chevronUp')}</button>
+                          <button type="button" class="stop-reorder-btn" data-move-stop-down="${stop.id}" aria-label="下移景點" ${isLast ? 'disabled' : ''}>${iconHtml('chevronDown')}</button>
                           <button type="button" class="icon-btn-edit" data-edit-stop="${stop.id}" aria-label="編輯景點">${iconHtml('pencil')}</button>
                           <button type="button" class="icon-btn-delete" data-del-stop="${stop.id}" aria-label="刪除景點">${iconHtml('minusCircle')}</button>
                         </div>
@@ -3899,6 +4090,35 @@ Strict style rules:
         render();
       });
     }
+
+    const resetOrderBtn = document.getElementById('btn-reset-auto-order');
+    if (resetOrderBtn) {
+      resetOrderBtn.addEventListener('click', () => {
+        currentDay.manualOrder = false;
+        saveState();
+        showToast('已恢復依時區時間自動排序');
+        render();
+      });
+    }
+
+    const moveStopBy = (stopId, delta) => {
+      const ordered = getSortedStops(currentDay, trip);
+      const pos = ordered.findIndex((s) => s.id === stopId);
+      const targetPos = pos + delta;
+      if (pos < 0 || targetPos < 0 || targetPos >= ordered.length) return;
+      [ordered[pos], ordered[targetPos]] = [ordered[targetPos], ordered[pos]];
+      currentDay.stops = ordered;
+      currentDay.manualOrder = true;
+      saveState();
+      render();
+    };
+
+    root.querySelectorAll('[data-move-stop-up]').forEach((btn) => {
+      btn.addEventListener('click', () => moveStopBy(btn.dataset.moveStopUp, -1));
+    });
+    root.querySelectorAll('[data-move-stop-down]').forEach((btn) => {
+      btn.addEventListener('click', () => moveStopBy(btn.dataset.moveStopDown, 1));
+    });
 
     root.querySelectorAll('[data-edit-stop]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4419,9 +4639,20 @@ Strict style rules:
           </div>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="f-stop-time">開始時間</label>
-          <input class="form-input" type="time" id="f-stop-time" value="${escapeHtml(existingStop ? existingStop.startTime : '10:00')}" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-stop-time">開始時間（當地）</label>
+            <input class="form-input" type="time" id="f-stop-time" value="${escapeHtml(existingStop ? existingStop.startTime : '10:00')}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-stop-tz">當地時區</label>
+            <select class="form-input" id="f-stop-tz">
+              ${TIMEZONE_OPTIONS.map((opt) => {
+                const curVal = existingStop && typeof existingStop.utcOffset === 'number' ? String(existingStop.utcOffset) : '';
+                return `<option value="${opt.value}" ${opt.value === curVal ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`;
+              }).join('')}
+            </select>
+          </div>
         </div>
 
         <div class="form-group">
@@ -4523,6 +4754,8 @@ Strict style rules:
           return false;
         }
         const startTime = el.querySelector('#f-stop-time').value || '10:00';
+        const rawTz = el.querySelector('#f-stop-tz').value;
+        const utcOffset = rawTz !== '' && Number.isFinite(Number(rawTz)) ? Number(rawTz) : null;
         const address = el.querySelector('#f-stop-addr').value.trim();
         const transitEstimate = el.querySelector('#f-stop-transit').value.trim();
         const notes = el.querySelector('#f-stop-notes').value.trim();
@@ -4535,6 +4768,8 @@ Strict style rules:
           existingStop.title = title;
           existingStop.category = selectedCat;
           existingStop.startTime = startTime;
+          if (utcOffset !== null) existingStop.utcOffset = utcOffset;
+          else delete existingStop.utcOffset;
           existingStop.durationMinutes = finalDuration;
           existingStop.address = address;
           existingStop.transitEstimate = transitEstimate;
@@ -4553,6 +4788,7 @@ Strict style rules:
             title,
             category: selectedCat,
             startTime,
+            ...(utcOffset !== null ? { utcOffset } : {}),
             durationMinutes: finalDuration,
             transitEstimate,
             address,
@@ -4774,7 +5010,7 @@ Strict style rules:
     const visibleEntries = [];
     days.forEach((day) => {
       if (activeDayFilter !== null && day.dayIndex !== activeDayFilter) return;
-      getSortedStops(day).forEach((stop, idx) => {
+      getSortedStops(day, trip).forEach((stop, idx) => {
         visibleEntries.push({ day, stop, seq: idx + 1, color: dayColor(day.dayIndex) });
       });
     });
@@ -6481,10 +6717,12 @@ Strict style rules:
         isPinned: Boolean(t.isPinned),
         transports: Array.isArray(t.transports) ? t.transports : [],
         stays: Array.isArray(t.stays) ? t.stays : [],
+        weatherReport: t.weatherReport || null,
         days: getSortedDays(t).map((d) => ({
           dayIndex: d.dayIndex,
           date: parseYMD(d.date).toISOString(),
-          stops: getSortedStops(d).map((s) => {
+          manualOrder: Boolean(d.manualOrder),
+          stops: getSortedStops(d, t).map((s) => {
             const [hh, mm] = (s.startTime || '09:00').split(':').map(Number);
             const dt = parseYMD(d.date);
             dt.setHours(hh || 0, mm || 0, 0, 0);
@@ -6493,6 +6731,7 @@ Strict style rules:
               title: s.title,
               category: s.category || '其他',
               startTime: dt.toISOString(),
+              ...(typeof s.utcOffset === 'number' && Number.isFinite(s.utcOffset) ? { utcOffset: s.utcOffset } : {}),
               durationMinutes: Number.isFinite(dur) && dur > 0 ? Math.round(dur) : null,
               transitEstimate: s.transitEstimate || '',
               address: s.address || '',
@@ -6582,6 +6821,7 @@ Strict style rules:
                 id: uid(),
                 dayIndex: typeof d.dayIndex === 'number' ? d.dayIndex : idx,
                 date: normalizeYMD(d.date || addDaysYMD(sDate, idx)),
+                manualOrder: Boolean(d.manualOrder),
                 stops: (d.stops || []).map((s) => {
                   const dur = Number(s.durationMinutes);
                   return {
@@ -6589,6 +6829,7 @@ Strict style rules:
                     title: s.title || '未命名站點',
                     category: s.category || '其他',
                     startTime: normalizeHHMM(s.startTime),
+                    ...(typeof s.utcOffset === 'number' && Number.isFinite(s.utcOffset) ? { utcOffset: s.utcOffset } : {}),
                     durationMinutes: Number.isFinite(dur) && dur > 0 ? Math.round(dur) : null,
                     transitEstimate: s.transitEstimate || '',
                     address: s.address || '',
@@ -6610,6 +6851,7 @@ Strict style rules:
             createdAt: new Date().toISOString(),
             transports: Array.isArray(t.transports) ? t.transports.map((tr) => ({ ...tr, id: tr.id || uid() })) : [],
             stays: Array.isArray(t.stays) ? t.stays.map((st) => ({ ...st, id: st.id || uid() })) : [],
+            ...(t.weatherReport && t.weatherReport.weather ? { weatherReport: t.weatherReport } : {}),
             days,
           };
         });
