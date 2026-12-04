@@ -74,14 +74,14 @@
   --shadow: 0 8px 24px rgba(30, 29, 27, 0.08);
   --card-shadow: 0 2px 10px rgba(30, 29, 27, 0.04);
 
-  /* 每日專屬清新療癒色系（日韓手帳風高辨識配色） */
-  --day-0: #4F86C6; /* D1 晴空湛藍 */
-  --day-1: #E07A5F; /* D2 暖陽珊瑚 */
-  --day-2: #4FA08B; /* D3 清新翡翠 */
-  --day-3: #8C7AE6; /* D4 薰衣草紫 */
-  --day-4: #D96B8A; /* D5 櫻花玫瑰 */
-  --day-5: #D49A3A; /* D6 暖楓琥珀 */
-  --day-6: #4A9BAA; /* D7 晨海湖藍 */
+  /* 每日專屬柔和莫蘭迪色系 */
+  --day-0: #829EAF; /* D1 */
+  --day-1: #C88F7C; /* D2 */
+  --day-2: #7FA797; /* D3 */
+  --day-3: #9789BB; /* D4 */
+  --day-4: #C98298; /* D5 */
+  --day-5: #B49A7D; /* D6 */
+  --day-6: #779D9B; /* D7 */
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

@@ -11,8 +11,8 @@
   const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v2';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.19';
-  const APP_BUILD_TIME = '2026/12/04 21:05';
+  const APP_VERSION = 'v1.20';
+  const APP_BUILD_TIME = '2026/12/04 21:30';
 
   const COUNTRY_UTC_OFFSET = {
     TW: 8, HK: 8, MO: 8, CN: 8, SG: 8, MY: 8, PH: 8,
@@ -92,13 +92,13 @@
   ];
 
   const DAY_PALETTE = [
-    '#4F86C6', // D1 晴空湛藍
-    '#E07A5F', // D2 暖陽珊瑚
-    '#4FA08B', // D3 清新翡翠
-    '#8C7AE6', // D4 薰衣草紫
-    '#D96B8A', // D5 櫻花玫瑰
-    '#D49A3A', // D6 暖楓琥珀
-    '#4A9BAA', // D7 晨海湖藍
+    '#829EAF', // D1
+    '#C88F7C', // D2
+    '#7FA797', // D3
+    '#9789BB', // D4
+    '#C98298', // D5
+    '#B49A7D', // D6
+    '#779D9B', // D7
   ];
 
   const STOP_CATEGORIES = [
