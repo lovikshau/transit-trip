@@ -3644,6 +3644,26 @@ button:disabled {
   white-space: nowrap;
 }
 
+.v-station-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v-station-tz {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--surface-2);
+  padding: 1px 6px;
+  border-radius: 5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .stop-reorder-btn {
   width: 26px;
   height: 26px;

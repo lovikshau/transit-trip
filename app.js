@@ -11,16 +11,20 @@
   const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v2';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.20';
-  const APP_BUILD_TIME = '2026/12/04 21:30';
+  const APP_VERSION = 'v1.21';
+  const APP_BUILD_TIME = '2026/12/08 22:25';
 
   const COUNTRY_UTC_OFFSET = {
-    TW: 8, HK: 8, MO: 8, CN: 8, SG: 8, MY: 8, PH: 8,
+    TW: 8, HK: 8, MO: 8, CN: 8, SG: 8, MY: 8, PH: 8, BN: 8,
     JP: 9, KR: 9,
-    TH: 7, VN: 7, ID: 7,
-    AU: 10, NZ: 12,
-    GB: 0, FR: 1, IT: 1, DE: 1, CH: 1, ES: 1, NL: 1,
-    US: -8, CA: -8,
+    TH: 7, VN: 7, ID: 7, KH: 7, LA: 7,
+    MM: 6.5, IN: 5.5, LK: 5.5, NP: 5.75, MV: 5,
+    AE: 4, QA: 3, SA: 3, TR: 3, RU: 3,
+    GR: 2, FI: 2, EG: 2, ZA: 2, IL: 2,
+    FR: 1, IT: 1, DE: 1, CH: 1, ES: 1, NL: 1, AT: 1, CZ: 1, BE: 1, SE: 1, NO: 1, DK: 1, PL: 1, HU: 1, HR: 1,
+    GB: 0, IE: 0, IS: 0, PT: 0,
+    AU: 10, NZ: 12, GU: 10,
+    US: -8, CA: -8, MX: -6, PE: -5, BR: -3, AR: -3, CL: -4,
   };
 
   const TIMEZONE_OPTIONS = [
@@ -818,35 +822,55 @@ Strict style rules:
     return Number(m[1]) * 60 + Number(m[2]);
   }
 
+  function inferUtcOffsetFromText(raw) {
+    const text = String(raw || '').toLowerCase();
+    if (!text.trim()) return null;
+    if (/台灣|臺灣|台湾|台北|臺北|桃園|桃园|小港|台中|臺中|台南|臺南|高雄|松山機場|花蓮|台東|香港|澳門|澳门|新加坡|馬來西亞|马来西亚|吉隆坡|檳城|沙巴|菲律賓|菲律宾|馬尼拉|宿霧|長灘島|峇里|巴厘|中國|中国|上海|北京|廣州|深圳|成都|廈門|\b(?:taiwan|taipei|taoyuan|kaohsiung|hong kong|macau|singapore|malaysia|kuala lumpur|philippines|manila|cebu|bali|china|shanghai|beijing|tpe|hkg|sin|kul|mnl|dps)\b/.test(text)) return 8;
+    if (/日本|東京|东京|成田|羽田|大阪|關西|关西|京都|札幌|新千歲|北海道|沖繩|冲绳|那霸|福岡|福冈|名古屋|橫濱|横滨|箱根|輕井澤|轻井泽|神戶|神户|長崎|长崎|廣島|广岛|仙台|淺草|浅草|新宿|澀谷|涩谷|渋谷|原宿|築地|筑地|表參道|下北澤|韓國|韩国|首爾|首尔|仁川|金浦|釜山|濟州|济州|大邱|\b(?:japan|tokyo|shinjuku|shibuya|harajuku|asakusa|omotesando|tsukiji|narita|haneda|osaka|kyoto|sapporo|hokkaido|okinawa|naha|fukuoka|nagoya|yokohama|korea|seoul|incheon|busan|jeju|nrt|hnd|kix|icn|gmp|pus)\b/.test(text)) return 9;
+    if (/泰國|泰国|曼谷|素萬那普|廊曼|清邁|清迈|普吉|芭達雅|越南|河內|河内|胡志明|峴港|岘港|富國島|柬埔寨|吳哥窟|金邊|寮國|印尼|雅加達|\b(?:thailand|bangkok|chiang mai|phuket|vietnam|hanoi|ho chi minh|da nang|cambodia|laos|indonesia|jakarta|bkk|dmk|sgn|han)\b/.test(text)) return 7;
+    if (/印度|德里|孟買|斯里蘭卡|\b(?:india|delhi|mumbai|sri lanka)\b/.test(text)) return 5.5;
+    if (/馬爾地夫|马尔代夫|\bmaldives\b/.test(text)) return 5;
+    if (/杜拜|迪拜|阿布達比|阿聯酋|\b(?:dubai|abu dhabi|uae|dxb)\b/.test(text)) return 4;
+    if (/伊斯坦堡|土耳其|卡達|杜哈|莫斯科|俄羅斯|\b(?:istanbul|turkey|qatar|doha|moscow|russia|ist|doh)\b/.test(text)) return 3;
+    if (/雅典|希臘|希腊|聖托里尼|赫爾辛基|芬蘭|芬兰|開羅|埃及|南非|開普敦|以色列|\b(?:athens|greece|santorini|helsinki|finland|cairo|egypt|south africa|cape town)\b/.test(text)) return 2;
+    if (/巴黎|戴高樂|法國|法国|羅馬|罗马|米蘭|米兰|威尼斯|佛羅倫斯|義大利|意大利|柏林|法蘭克福|法兰克福|慕尼黑|德國|德国|蘇黎世|苏黎世|日內瓦|瑞士|阿姆斯特丹|荷蘭|荷兰|比利時|布魯塞爾|馬德里|马德里|巴塞隆納|巴塞罗那|西班牙|維也納|维也纳|奧地利|奥地利|布拉格|捷克|布達佩斯|匈牙利|波蘭|華沙|瑞典|斯德哥爾摩|挪威|奧斯陸|丹麥|哥本哈根|克羅埃西亞|\b(?:paris|cdg|france|rome|milan|venice|florence|italy|berlin|frankfurt|munich|germany|zurich|geneva|switzerland|amsterdam|netherlands|belgium|brussels|madrid|barcelona|spain|vienna|austria|prague|czech|budapest|hungary|poland|sweden|norway|denmark|croatia)\b/.test(text)) return 1;
+    if (/倫敦|伦敦|希斯洛|蓋威克|英國|英国|愛丁堡|愛爾蘭|都柏林|冰島|冰岛|雷克雅維克|里斯本|波多|葡萄牙|\b(?:london|heathrow|gatwick|uk|united kingdom|england|scotland|ireland|dublin|iceland|reykjavik|lisbon|porto|portugal|lhr|lgw)\b/.test(text)) return 0;
+    if (/雪梨|悉尼|墨爾本|墨尔本|布里斯本|黃金海岸|澳洲|澳大利亚|關島|关岛|塞班|\b(?:sydney|melbourne|brisbane|gold coast|australia|guam|syd|mel)\b/.test(text)) return 10;
+    if (/奧克蘭|奥克兰|紐西蘭|新西兰|基督城|皇后鎮|\b(?:auckland|new zealand|christchurch|queenstown|akl)\b/.test(text)) return 12;
+    if (/紐約|纽约|甘迺迪|多倫多|多伦多|波士頓|華盛頓|邁阿密|奧蘭多|蒙特婁|秘魯|利馬|\b(?:new york|jfk|ewr|toronto|yyz|boston|washington|miami|orlando|montreal|peru|lima)\b/.test(text)) return -5;
+    if (/芝加哥|達拉斯|休士頓|墨西哥|坎昆|\b(?:chicago|ord|dallas|houston|mexico|cancun)\b/.test(text)) return -6;
+    if (/丹佛|鳳凰城|鹽湖城|黃石|大峽谷|卡加利|班夫|\b(?:denver|phoenix|salt lake|yellowstone|calgary|banff)\b/.test(text)) return -7;
+    if (/洛杉磯|洛杉矶|舊金山|旧金山|西雅圖|西雅图|溫哥華|温哥华|拉斯維加斯|聖地牙哥|美國|美国|加拿大|\b(?:los angeles|lax|san francisco|sfo|seattle|vancouver|yvr|las vegas|san diego|usa|united states|canada)\b/.test(text)) return -8;
+    if (/夏威夷|檀香山|歐胡島|茂宜島|\b(?:hawaii|honolulu|oahu|maui|hnl)\b/.test(text)) return -10;
+    if (/巴西|里約|聖保羅|阿根廷|布宜諾斯艾利斯|\b(?:brazil|rio|sao paulo|argentina|buenos aires)\b/.test(text)) return -3;
+    return null;
+  }
+
+  function resolveTripDefaultUtcOffset(trip) {
+    if (!trip) return null;
+    const cc1 = resolveCountryCode(trip.country || '');
+    if (cc1 && typeof COUNTRY_UTC_OFFSET[cc1] === 'number') return COUNTRY_UTC_OFFSET[cc1];
+    const byCountryText = inferUtcOffsetFromText(trip.country || '');
+    if (byCountryText !== null) return byCountryText;
+    const cc2 = resolveCountryCode(trip.city || '');
+    if (cc2 && typeof COUNTRY_UTC_OFFSET[cc2] === 'number') return COUNTRY_UTC_OFFSET[cc2];
+    const byCityText = inferUtcOffsetFromText(trip.city || '');
+    if (byCityText !== null) return byCityText;
+    return inferUtcOffsetFromText(trip.title || '');
+  }
+
   function inferStopUtcOffset(stop, trip) {
     if (stop && typeof stop.utcOffset === 'number' && Number.isFinite(stop.utcOffset)) {
       return stop.utcOffset;
     }
-    const text = `${(stop && stop.title) || ''} ${(stop && stop.address) || ''}`.toLowerCase();
-    if (/台灣|臺灣|台北|臺北|桃園|小港|台中|臺中|高雄|松山機場|香港|澳門|新加坡|吉隆坡|馬來西亞|峇里|taiwan|taipei|taoyuan|hong kong|macau|singapore|\btpe\b|\bhkg\b|\bsin\b/.test(text)) return 8;
-    if (/日本|東京|成田|羽田|大阪|關西|京都|札幌|新千歲|北海道|沖繩|那霸|福岡|名古屋|橫濱|箱根|輕井澤|神戶|淺草|新宿|澀谷|渋谷|原宿|築地|表參道|下北澤|韓國|首爾|仁川|金浦|釜山|濟州|japan|tokyo|narita|haneda|osaka|kyoto|korea|seoul|incheon|\bnrt\b|\bhnd\b|\bkix\b|\bicn\b/.test(text)) return 9;
-    if (/泰國|曼谷|素萬那普|廊曼|清邁|普吉|越南|河內|胡志明|峴港|thailand|bangkok|vietnam|hanoi|\bbkk\b|\bdmk\b|\bsgn\b/.test(text)) return 7;
-    if (/雪梨|墨爾本|布里斯本|澳洲|關島|sydney|melbourne|brisbane|guam|\bsyd\b|\bmel\b/.test(text)) return 10;
-    if (/奧克蘭|紐西蘭|基督城|auckland|new zealand|\bakl\b/.test(text)) return 12;
-    if (/倫敦|希斯洛|蓋威克|英國|愛丁堡|冰島|雷克雅維克|里斯本|葡萄牙|london|heathrow|gatwick|uk|iceland|lisbon|\blhr\b|\blgw\b/.test(text)) return 0;
-    if (/巴黎|戴高樂|法國|羅馬|米蘭|威尼斯|佛羅倫斯|義大利|柏林|法蘭克福|慕尼黑|德國|蘇黎世|日內瓦|瑞士|阿姆斯特丹|荷蘭|馬德里|巴塞隆納|西班牙|維也納|奧地利|布拉格|捷克|paris|cdg|france|rome|milan|italy|berlin|frankfurt|munich|germany|zurich|switzerland|amsterdam|spain|vienna|prague/.test(text)) return 1;
-    if (/雅典|希臘|赫爾辛基|芬蘭|開羅|埃及|athens|helsinki|cairo/.test(text)) return 2;
-    if (/伊斯坦堡|土耳其|istanbul|turkey/.test(text)) return 3;
-    if (/杜拜|阿布達比|dubai|abu dhabi|\bdxb\b/.test(text)) return 4;
-    if (/紐約|甘迺迪|多倫多|波士頓|華盛頓|邁阿密|蒙特婁|new york|\bjfk\b|\bewr\b|toronto|\byyz\b|boston|miami/.test(text)) return -5;
-    if (/芝加哥|達拉斯|休士頓|墨西哥|chicago|\bord\b|dallas|houston|mexico/.test(text)) return -6;
-    if (/丹佛|鳳凰城|鹽湖城|denver|phoenix/.test(text)) return -7;
-    if (/洛杉磯|舊金山|西雅圖|溫哥華|拉斯維加斯|聖地牙哥|los angeles|\blax\b|san francisco|\bsfo\b|seattle|vancouver|\byvr\b|las vegas/.test(text)) return -8;
-    if (/夏威夷|檀香山|hawaii|honolulu|\bhnl\b/.test(text)) return -10;
+    const byStopText = inferUtcOffsetFromText(`${(stop && stop.title) || ''} ${(stop && stop.address) || ''}`);
+    if (byStopText !== null) return byStopText;
 
     if (stop && typeof stop.lng === 'number' && Number.isFinite(stop.lng)) {
       return Math.max(-11, Math.min(12, Math.round(stop.lng / 15)));
     }
-    if (trip) {
-      const cc = resolveCountryCode(trip.country || trip.city || '');
-      if (cc && typeof COUNTRY_UTC_OFFSET[cc] === 'number') return COUNTRY_UTC_OFFSET[cc];
-    }
-    return null;
+    // 景點本身查不到地點／座標時，預設使用此行程的目的地國家時區
+    return resolveTripDefaultUtcOffset(trip);
   }
 
   function getSortedStops(day, trip = null) {
@@ -3848,6 +3872,10 @@ Strict style rules:
                     : `<span class="v-station-tick" style="background:${color};"></span>`}
                 </div>
                 <span class="v-station-name">${escapeHtml(stop.title)}</span>
+                ${(() => {
+                  const tz = inferStopUtcOffset(stop, trip);
+                  return typeof tz === 'number' ? `<span class="v-station-tz">${escapeHtml(formatUtcOffset(tz))}</span>` : '';
+                })()}
               </div>
             `;
           }).join('')}
@@ -3968,8 +3996,6 @@ Strict style rules:
     sub.dayIndex = currentDay.dayIndex;
     const color = dayColor(currentDay.dayIndex);
     const stops = getSortedStops(currentDay, trip);
-    const inferredOffsets = stops.map((s) => inferStopUtcOffset(s, trip)).filter((o) => typeof o === 'number');
-    const dayHasMixedTz = new Set(inferredOffsets).size > 1;
 
     root.innerHTML = `
       <div>
@@ -4023,7 +4049,7 @@ Strict style rules:
               const isLast = idx === stops.length - 1;
               const addrUrl = googleMapsUrl(stop, trip.city);
               const effTz = inferStopUtcOffset(stop, trip);
-              const showTzBadge = typeof stop.utcOffset === 'number' || (dayHasMixedTz && typeof effTz === 'number');
+              const showTzBadge = typeof effTz === 'number';
               return `
                 <div class="timeline-row">
                   <div class="timeline-time-col">
@@ -4647,10 +4673,16 @@ Strict style rules:
           <div class="form-group">
             <label class="form-label" for="f-stop-tz">當地時區</label>
             <select class="form-input" id="f-stop-tz">
-              ${TIMEZONE_OPTIONS.map((opt) => {
+              ${(() => {
+                const tripTz = resolveTripDefaultUtcOffset(trip);
                 const curVal = existingStop && typeof existingStop.utcOffset === 'number' ? String(existingStop.utcOffset) : '';
-                return `<option value="${opt.value}" ${opt.value === curVal ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`;
-              }).join('')}
+                return TIMEZONE_OPTIONS.map((opt) => {
+                  const lbl = opt.value === '' && typeof tripTz === 'number'
+                    ? `自動判斷（預設目的地 ${formatUtcOffset(tripTz)}）`
+                    : opt.label;
+                  return `<option value="${opt.value}" ${opt.value === curVal ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+                }).join('');
+              })()}
             </select>
           </div>
         </div>
