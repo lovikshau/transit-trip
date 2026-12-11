@@ -11,8 +11,8 @@
   const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v2';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.21';
-  const APP_BUILD_TIME = '2026/12/08 22:25';
+  const APP_VERSION = 'v1.22';
+  const APP_BUILD_TIME = '2026/12/11 23:48';
 
   const COUNTRY_UTC_OFFSET = {
     TW: 8, HK: 8, MO: 8, CN: 8, SG: 8, MY: 8, PH: 8, BN: 8,
@@ -3872,10 +3872,6 @@ Strict style rules:
                     : `<span class="v-station-tick" style="background:${color};"></span>`}
                 </div>
                 <span class="v-station-name">${escapeHtml(stop.title)}</span>
-                ${(() => {
-                  const tz = inferStopUtcOffset(stop, trip);
-                  return typeof tz === 'number' ? `<span class="v-station-tz">${escapeHtml(formatUtcOffset(tz))}</span>` : '';
-                })()}
               </div>
             `;
           }).join('')}
@@ -4090,8 +4086,25 @@ Strict style rules:
     `;
     ui.animateTimelineBody = false;
 
+    const dayTabsEl = document.getElementById('day-tabs');
+    if (dayTabsEl) {
+      if (typeof sub.dayTabsScrollLeft === 'number') {
+        dayTabsEl.scrollLeft = sub.dayTabsScrollLeft;
+      } else {
+        const activeTab = dayTabsEl.querySelector('.day-tab.active');
+        if (activeTab) {
+          dayTabsEl.scrollLeft = Math.max(0, activeTab.offsetLeft - (dayTabsEl.clientWidth - activeTab.offsetWidth) / 2);
+          sub.dayTabsScrollLeft = dayTabsEl.scrollLeft;
+        }
+      }
+      dayTabsEl.addEventListener('scroll', () => {
+        sub.dayTabsScrollLeft = dayTabsEl.scrollLeft;
+      }, { passive: true });
+    }
+
     document.getElementById('nav-back').addEventListener('click', popView);
     document.getElementById('btn-toggle-edit').addEventListener('click', () => {
+      if (dayTabsEl) sub.dayTabsScrollLeft = dayTabsEl.scrollLeft;
       sub.isEditing = !sub.isEditing;
       render();
     });
@@ -4100,6 +4113,7 @@ Strict style rules:
       btn.addEventListener('click', () => {
         const nextIdx = Number(btn.dataset.dayTab);
         if (nextIdx === sub.dayIndex) return;
+        if (dayTabsEl) sub.dayTabsScrollLeft = dayTabsEl.scrollLeft;
         sub.dayIndex = nextIdx;
         ui.animateTimelineBody = true;
         render();
