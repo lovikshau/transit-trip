@@ -3727,6 +3727,473 @@ button:disabled {
   height: 14px;
 }
 
+/* ─── 行程記帳系統 (TransitTripLedger) ─── */
+.ledger-tabs-wrap {
+  padding: 12px 20px 0;
+}
+
+.ledger-tabs-wrap .segmented {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ledger-summary-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 15px 14px;
+  box-shadow: var(--card-shadow);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ledger-stat-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ledger-stat-col + .ledger-stat-col {
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+
+.ledger-stat-label {
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ledger-stat-amount {
+  font-size: 16.5px;
+  font-weight: 750;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ledger-stat-cur {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-2);
+  margin-right: 3px;
+}
+
+.ledger-stat-sub {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.ledger-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ledger-filter-select {
+  flex: 1;
+  min-width: 150px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  outline: none;
+}
+
+.ledger-date-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ledger-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-2);
+  padding: 2px 4px 0;
+}
+
+.expense-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--card-shadow);
+}
+
+.expense-card:active {
+  background: var(--surface-2);
+  transform: scale(0.99);
+}
+
+.expense-left {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.expense-note {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.expense-meta {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.expense-stop-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expense-right {
+  text-align: right;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.expense-orig {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.expense-twd {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.expense-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+.expense-badge.behalf {
+  background: rgba(200, 143, 124, 0.22);
+  color: var(--text);
+}
+
+.expense-badge.mine {
+  background: rgba(130, 158, 175, 0.22);
+  color: var(--text);
+}
+
+/* ─── 記一筆表單元件 ─── */
+.rate-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rate-box-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.rate-tag {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(127, 167, 151, 0.24);
+  color: var(--text);
+}
+
+.member-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.member-chip {
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.member-chip.active {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  border-color: var(--btn-bg);
+}
+
+.custom-split-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.custom-split-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.custom-split-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 60px;
+}
+
+.custom-split-input {
+  flex: 1;
+  max-width: 170px;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  text-align: right;
+  outline: none;
+}
+
+.check-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text);
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.check-toggle-row input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--btn-bg);
+}
+
+/* ─── 結算與成員卡片 ─── */
+.member-avatar-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.settle-member-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.settle-member-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.settle-member-row:first-child {
+  padding-top: 2px;
+}
+
+.settle-member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.settle-member-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settle-member-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.balance-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.balance-pill.pos {
+  background: rgba(127, 167, 151, 0.26);
+  color: #3C736B;
+}
+
+.balance-pill.neg {
+  background: rgba(200, 143, 124, 0.28);
+  color: var(--danger);
+}
+
+:root[data-theme="dark"] .balance-pill.pos {
+  color: #9BD0BC;
+}
+
+.transfer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.transfer-text {
+  min-width: 0;
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.member-manage-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.member-manage-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.member-manage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ─── 報表預覽表格與匯出匯入 ─── */
+.report-btn-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 8px;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 480px;
+}
+
+.report-table th,
+.report-table td {
+  text-align: left;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.report-table th {
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.report-table td.num,
+.report-table th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* ─── 交通與住宿卡片 ─── */
 .trip-sub-section-title {
   font-size: 13px;

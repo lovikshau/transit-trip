@@ -9,10 +9,40 @@
   const IDB_STATE_KEY = 'state_v1';
   const GEOCACHE_KEY = 'transittrip_geocache_v1';
   const WEATHER_CACHE_KEY = 'transittrip_weather_cache_v2';
+  const FX_CACHE_KEY = 'transittrip_fx_cache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.22';
-  const APP_BUILD_TIME = '2026/12/11 23:48';
+  const APP_VERSION = 'v1.23';
+  const APP_BUILD_TIME = '2026/12/29 22:55';
+
+  const CURRENCIES = [
+    { code: 'TWD', name: '台幣', fallbackRate: 1 },
+    { code: 'JPY', name: '日圓', fallbackRate: 0.205 },
+    { code: 'USD', name: '美元', fallbackRate: 32.5 },
+    { code: 'KRW', name: '韓元', fallbackRate: 0.0235 },
+    { code: 'EUR', name: '歐元', fallbackRate: 35.0 },
+    { code: 'GBP', name: '英鎊', fallbackRate: 41.2 },
+    { code: 'HKD', name: '港幣', fallbackRate: 4.18 },
+    { code: 'SGD', name: '新幣', fallbackRate: 24.3 },
+    { code: 'THB', name: '泰銖', fallbackRate: 0.95 },
+    { code: 'AUD', name: '澳幣', fallbackRate: 21.0 },
+    { code: 'CAD', name: '加幣', fallbackRate: 23.0 },
+    { code: 'CNY', name: '人民幣', fallbackRate: 4.48 },
+    { code: 'CHF', name: '瑞士法郎', fallbackRate: 36.8 },
+    { code: 'VND', name: '越南盾', fallbackRate: 0.00128 },
+    { code: 'NZD', name: '紐幣', fallbackRate: 19.2 },
+    { code: 'MYR', name: '馬幣', fallbackRate: 7.3 },
+    { code: 'PHP', name: '披索', fallbackRate: 0.56 },
+  ];
+
+  const COUNTRY_DEFAULT_CURRENCY = {
+    TW: 'TWD', JP: 'JPY', KR: 'KRW', US: 'USD', GB: 'GBP',
+    HK: 'HKD', MO: 'HKD', SG: 'SGD', TH: 'THB', AU: 'AUD',
+    CA: 'CAD', CN: 'CNY', CH: 'CHF', VN: 'VND', NZ: 'NZD',
+    MY: 'MYR', PH: 'PHP', FR: 'EUR', IT: 'EUR', DE: 'EUR',
+    ES: 'EUR', NL: 'EUR', AT: 'EUR', BE: 'EUR', FI: 'EUR',
+    GR: 'EUR', PT: 'EUR', IE: 'EUR',
+  };
 
   const COUNTRY_UTC_OFFSET = {
     TW: 8, HK: 8, MO: 8, CN: 8, SG: 8, MY: 8, PH: 8, BN: 8,
@@ -181,6 +211,7 @@
     cloudSun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M17.66 6.34l1.41-1.41"/><path d="M15.5 11a4 4 0 0 0-7.75-1.1"/><path d="M7.5 19h9.5a3.5 3.5 0 0 0 .5-6.96A4.5 4.5 0 0 0 8.8 11a3.5 3.5 0 0 0-1.3 8z"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.3L3 16"/><path d="M3 21v-5h5"/></svg>',
     fileUpload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a2 2 0 0 1 2 2v2"/><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M16 13.5h5v3h-5a1.5 1.5 0 0 1 0-3z"/></svg>',
   };
 
   function iconHtml(name, cls = '') {
@@ -1512,6 +1543,8 @@ Strict style rules:
       renderTripTransport(root, sub);
     } else if (sub.view === 'stay') {
       renderTripStay(root, sub);
+    } else if (sub.view === 'ledger') {
+      renderTripLedger(root, sub);
     } else if (sub.view === 'packingDetail') {
       renderPackingDetail(root, sub);
     }
@@ -2064,6 +2097,8 @@ Strict style rules:
     const subPlace = [trip.city, trip.country].filter(Boolean).join(' · ');
     const transportCount = (Array.isArray(trip.transports) ? trip.transports.length : 0) + getTimelineTransportStops(trip).length;
     const stayCount = (Array.isArray(trip.stays) ? trip.stays.length : 0) + getTimelineStayStops(trip).length;
+    const expenseCount = Array.isArray(trip.expenses) ? trip.expenses.length : 0;
+    const expenseTotalTwd = expenseCount > 0 ? round2(trip.expenses.reduce((s, e) => s + (Number(e.twdAmount) || 0), 0)) : 0;
 
     root.innerHTML = `
       <div>
@@ -2149,6 +2184,15 @@ Strict style rules:
               </div>
               ${iconHtml('chevronRight', 'chevron')}
             </button>
+
+            <button type="button" class="overview-link" id="go-ledger">
+              ${iconHtml('wallet', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">記帳</div>
+                <div class="overview-link-sub">${expenseCount > 0 ? `總支出 TWD ${formatMoney(expenseTotalTwd)} · ${expenseCount} 筆` : '成員分帳、結算與 CSV 報表'}</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
           </div>
 
           <div class="overview-import-card">
@@ -2191,6 +2235,9 @@ Strict style rules:
     });
     document.getElementById('go-stay').addEventListener('click', () => {
       pushView({ view: 'stay', tripId: trip.id });
+    });
+    document.getElementById('go-ledger').addEventListener('click', () => {
+      pushView({ view: 'ledger', tripId: trip.id, ledgerTab: 'expenses', filterMemberId: 'all', filterPaidOnly: false });
     });
     document.getElementById('btn-import-trip-file').addEventListener('click', () => {
       openTripFileImportModal(trip);
@@ -3222,6 +3269,1545 @@ Strict style rules:
         } else {
           trip.stays.push(record);
           showToast(`已加入「${name}」`);
+        }
+        saveState();
+        render();
+        return true;
+      },
+    });
+  }
+
+  // ─── 3E. 行程記帳、分帳結算、成員管理與 CSV 報表匯出／匯入 (TripLedgerView) ───
+  function round2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  function formatMoney(n, decimals = 2) {
+    const val = Number(n) || 0;
+    return val.toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+  }
+
+  function formatOrigAmount(amount, currency) {
+    const val = Number(amount) || 0;
+    const isZeroDec = ['JPY', 'KRW', 'VND', 'TWD'].includes(currency) && Math.abs(val - Math.round(val)) < 1e-6;
+    return val.toLocaleString('en-US', {
+      minimumFractionDigits: isZeroDec ? 0 : 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  function ensureTripLedger(trip) {
+    if (!Array.isArray(trip.members) || trip.members.length === 0) {
+      trip.members = [{ id: uid(), name: (state.userName || '我').trim() || '我', isMe: true }];
+    } else if (!trip.members.some((m) => m.isMe)) {
+      trip.members[0].isMe = true;
+    }
+    if (!Array.isArray(trip.expenses)) trip.expenses = [];
+    if (!Array.isArray(trip.settlements)) trip.settlements = [];
+    return trip;
+  }
+
+  function getMeMember(trip) {
+    ensureTripLedger(trip);
+    return trip.members.find((m) => m.isMe) || trip.members[0];
+  }
+
+  function getMemberName(trip, memberId) {
+    const found = (trip.members || []).find((m) => m.id === memberId);
+    return found ? found.name : '未知成員';
+  }
+
+  function getMemberColor(trip, memberId) {
+    const idx = Math.max(0, (trip.members || []).findIndex((m) => m.id === memberId));
+    return DAY_PALETTE[idx % DAY_PALETTE.length];
+  }
+
+  function defaultCurrencyForTrip(trip) {
+    const cc = resolveCountryCode((trip && (trip.country || trip.city)) || '');
+    return (cc && COUNTRY_DEFAULT_CURRENCY[cc]) || 'JPY';
+  }
+
+  function getFallbackFxRate(code) {
+    const found = CURRENCIES.find((c) => c.code === code);
+    return found ? found.fallbackRate : 1;
+  }
+
+  function loadFxCache() {
+    try { return JSON.parse(localStorage.getItem(FX_CACHE_KEY) || 'null'); } catch (_) { return null; }
+  }
+
+  async function getLiveFxRateToTwd(currency) {
+    const code = String(currency || 'TWD').toUpperCase();
+    if (code === 'TWD') return { rate: 1, isLive: true, label: '基準幣' };
+    const cached = loadFxCache();
+    if (cached && cached.fetchedAt && Date.now() - cached.fetchedAt < 12 * 3600 * 1000 && cached.rates && cached.rates[code]) {
+      return { rate: Number((1 / cached.rates[code]).toFixed(6)), isLive: true, label: '今日' };
+    }
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/TWD');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.result === 'success' && data.rates && data.rates[code]) {
+          try {
+            localStorage.setItem(FX_CACHE_KEY, JSON.stringify({ fetchedAt: Date.now(), rates: data.rates }));
+          } catch (_) {}
+          return { rate: Number((1 / data.rates[code]).toFixed(6)), isLive: true, label: '今日' };
+        }
+      }
+    } catch (_) {}
+    return { rate: getFallbackFxRate(code), isLive: false, label: '離線預設' };
+  }
+
+  function distributeEqualTwd(totalTwd, memberIds) {
+    const count = memberIds.length;
+    if (count === 0) return [];
+    const totalCents = Math.round(round2(totalTwd) * 100);
+    const base = Math.floor(totalCents / count);
+    let rem = totalCents - base * count;
+    return memberIds.map((id) => {
+      const cents = base + (rem > 0 ? 1 : 0);
+      if (rem > 0) rem -= 1;
+      return { memberId: id, twdAmount: round2(cents / 100) };
+    });
+  }
+
+  function computeTripLedgerStats(trip) {
+    ensureTripLedger(trip);
+    const map = new Map();
+    trip.members.forEach((m) => {
+      map.set(m.id, {
+        member: m,
+        paidTwd: 0,
+        shareTwd: 0,
+        settledOut: 0,
+        settledIn: 0,
+        net: 0,
+      });
+    });
+
+    let totalTwd = 0;
+    trip.expenses.forEach((e) => {
+      const twd = round2(e.twdAmount);
+      totalTwd = round2(totalTwd + twd);
+      if (map.has(e.payerId)) {
+        map.get(e.payerId).paidTwd = round2(map.get(e.payerId).paidTwd + twd);
+      }
+      const splits = Array.isArray(e.splits) && e.splits.length > 0
+        ? e.splits
+        : [{ memberId: e.payerId, twdAmount: twd }];
+      splits.forEach((sp) => {
+        if (map.has(sp.memberId)) {
+          map.get(sp.memberId).shareTwd = round2(map.get(sp.memberId).shareTwd + round2(sp.twdAmount));
+        }
+      });
+    });
+
+    trip.settlements.forEach((s) => {
+      const amt = round2(s.twdAmount);
+      if (map.has(s.fromId)) map.get(s.fromId).settledOut = round2(map.get(s.fromId).settledOut + amt);
+      if (map.has(s.toId)) map.get(s.toId).settledIn = round2(map.get(s.toId).settledIn + amt);
+    });
+
+    const memberStats = [];
+    map.forEach((rec) => {
+      rec.net = round2(rec.paidTwd - rec.shareTwd + rec.settledOut - rec.settledIn);
+      memberStats.push(rec);
+    });
+
+    // 最少轉帳建議演算法（貪婪配對最大債務人與最大債權人）
+    const debtors = memberStats
+      .filter((r) => r.net < -0.04)
+      .map((r) => ({ member: r.member, amt: Math.abs(r.net) }))
+      .sort((a, b) => b.amt - a.amt);
+    const creditors = memberStats
+      .filter((r) => r.net > 0.04)
+      .map((r) => ({ member: r.member, amt: r.net }))
+      .sort((a, b) => b.amt - a.amt);
+
+    const transfers = [];
+    let di = 0;
+    let ci = 0;
+    while (di < debtors.length && ci < creditors.length) {
+      const d = debtors[di];
+      const c = creditors[ci];
+      const pay = round2(Math.min(d.amt, c.amt));
+      if (pay >= 0.05) {
+        transfers.push({ from: d.member, to: c.member, twdAmount: pay });
+      }
+      d.amt = round2(d.amt - pay);
+      c.amt = round2(c.amt - pay);
+      if (d.amt < 0.05) di += 1;
+      if (c.amt < 0.05) ci += 1;
+    }
+
+    return { totalTwd, memberStats, byId: map, transfers };
+  }
+
+  function formatNowLocalDateTime() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function formatCsvDateTime(isoLocal) {
+    const m = String(isoLocal || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+    if (!m) return String(isoLocal || '');
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const wdays = ['日', '一', '二', '三', '四', '五', '六'];
+    const hhmm = m[4] && m[5] ? `${m[4]}:${m[5]}` : '00:00';
+    return `${Number(m[2])}/${Number(m[3])}（${wdays[d.getDay()]}） ${hhmm}`;
+  }
+
+  function formatExpenseDateHeader(ymd) {
+    const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return ymd || '未指定日期';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const wdays = ['日', '一', '二', '三', '四', '五', '六'];
+    return `${Number(m[2])}/${Number(m[3])}（${wdays[d.getDay()]}）`;
+  }
+
+  function formatSplitsText(trip, expense) {
+    const splits = Array.isArray(expense.splits) && expense.splits.length > 0
+      ? expense.splits
+      : [{ memberId: expense.payerId, twdAmount: round2(expense.twdAmount) }];
+    return splits
+      .map((sp) => `${getMemberName(trip, sp.memberId)} TWD ${formatMoney(sp.twdAmount, 2)}`)
+      .join('；');
+  }
+
+  function csvEscape(v) {
+    const s = String(v === null || v === undefined ? '' : v);
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+
+  function downloadCsvFile(filename, csvBody) {
+    const blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function getFilteredReportExpenses(trip, { onlyMe = false, payerFilter = 'all' } = {}) {
+    const me = getMeMember(trip);
+    return [...(trip.expenses || [])]
+      .filter((e) => {
+        if (payerFilter !== 'all' && e.payerId !== payerFilter) return false;
+        if (onlyMe) {
+          const inSplit = (e.splits || []).some((sp) => sp.memberId === me.id && Number(sp.twdAmount) > 0);
+          return e.payerId === me.id || inSplit;
+        }
+        return true;
+      })
+      .sort((a, b) => (a.dateTime || '').localeCompare(b.dateTime || ''));
+  }
+
+  function buildExpensesCsv(trip, { twdOnly = false, onlyMe = false, payerFilter = 'all' } = {}) {
+    const rows = getFilteredReportExpenses(trip, { onlyMe, payerFilter });
+    if (twdOnly) {
+      const header = ['日期時間', '備註', '付款人', '換算金額(TWD)', '分攤對象與金額', '綁定行程'].map(csvEscape).join(',');
+      const lines = rows.map((e) => [
+        formatCsvDateTime(e.dateTime),
+        e.note || '',
+        getMemberName(trip, e.payerId),
+        String(round2(e.twdAmount)),
+        formatSplitsText(trip, e),
+        e.stopTitle || '',
+      ].map(csvEscape).join(','));
+      return [header, ...lines].join('\r\n');
+    }
+    const header = ['日期時間', '備註', '付款人', '金額', '幣別', '匯率', '換算金額(TWD)', '分攤對象與金額', '綁定行程', '來源'].map(csvEscape).join(',');
+    const lines = rows.map((e) => [
+      formatCsvDateTime(e.dateTime),
+      e.note || '',
+      getMemberName(trip, e.payerId),
+      String(Number(e.amount) || 0),
+      e.currency || 'TWD',
+      String(Number(e.rate) || 1),
+      String(round2(e.twdAmount)),
+      formatSplitsText(trip, e),
+      e.stopTitle || '',
+      e.source || '手動',
+    ].map(csvEscape).join(','));
+    return [header, ...lines].join('\r\n');
+  }
+
+  function buildSettlementCsv(trip) {
+    const stats = computeTripLedgerStats(trip);
+    const lines = [];
+    lines.push(['成員', '已付總額(TWD)', '實際分攤(TWD)', '已還出(TWD)', '已收回(TWD)', '結算淨額(TWD)', '狀態'].map(csvEscape).join(','));
+    stats.memberStats.forEach((r) => {
+      const status = Math.abs(r.net) < 0.05 ? '打平' : (r.net > 0 ? '應收' : '應付');
+      lines.push([
+        r.member.name,
+        String(round2(r.paidTwd)),
+        String(round2(r.shareTwd)),
+        String(round2(r.settledOut)),
+        String(round2(r.settledIn)),
+        String(round2(r.net)),
+        status,
+      ].map(csvEscape).join(','));
+    });
+    if (stats.transfers.length > 0) {
+      lines.push('');
+      lines.push(['最少轉帳建議：付款人', '收款人', '金額(TWD)'].map(csvEscape).join(','));
+      stats.transfers.forEach((t) => {
+        lines.push([t.from.name, t.to.name, String(round2(t.twdAmount))].map(csvEscape).join(','));
+      });
+    }
+    return lines.join('\r\n');
+  }
+
+  function parseCsvDocument(rawText) {
+    const text = String(rawText || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            cur += '"';
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cur);
+        cur = '';
+      } else if (ch === '\r') {
+        if (text[i + 1] === '\n') i += 1;
+        row.push(cur);
+        if (row.some((cell) => cell.trim() !== '')) rows.push(row);
+        row = [];
+        cur = '';
+      } else if (ch === '\n') {
+        row.push(cur);
+        if (row.some((cell) => cell.trim() !== '')) rows.push(row);
+        row = [];
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    row.push(cur);
+    if (row.some((cell) => cell.trim() !== '')) rows.push(row);
+    return rows;
+  }
+
+  function parseCsvDateTime(rawStr, trip) {
+    const s = String(rawStr || '').trim();
+    const baseYear = trip && trip.startDate ? Number(String(trip.startDate).slice(0, 4)) || new Date().getFullYear() : new Date().getFullYear();
+    const full = s.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:.*?(\d{1,2}):(\d{2}))?/);
+    if (full) {
+      return `${full[1]}-${pad2(full[2])}-${pad2(full[3])}T${pad2(full[4] || 12)}:${pad2(full[5] || 0)}`;
+    }
+    const md = s.match(/(\d{1,2})\/(\d{1,2})(?:.*?(\d{1,2}):(\d{2}))?/);
+    if (md) {
+      return `${baseYear}-${pad2(md[1])}-${pad2(md[2])}T${pad2(md[3] || 12)}:${pad2(md[4] || 0)}`;
+    }
+    return `${(trip && trip.startDate) || toYMD(new Date())}T12:00`;
+  }
+
+  function parseNumberClean(v) {
+    const n = parseFloat(String(v || '').replace(/,/g, '').trim());
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function importExpensesCsvText(trip, csvText, replaceExisting = false) {
+    ensureTripLedger(trip);
+    const rows = parseCsvDocument(csvText);
+    if (rows.length < 2) throw new Error('CSV 內容為空或缺少資料列');
+
+    const headers = rows[0].map((h) => h.trim().toLowerCase());
+    const findCol = (keys) => headers.findIndex((h) => keys.some((k) => h.includes(k)));
+    const cDate = findCol(['日期時間', '日期', '時間', 'date']);
+    const cNote = findCol(['備註', '品項', '項目', 'note', 'desc', 'title']);
+    const cPayer = findCol(['付款人', '誰付', 'payer']);
+    const cAmt = findCol(['金額', 'amount']);
+    const cCur = findCol(['幣別', '貨幣', 'currency']);
+    const cRate = findCol(['匯率', 'rate']);
+    const cTwd = findCol(['換算金額', 'twd', '台幣']);
+    const cSplits = findCol(['分攤對象', '分攤', 'split']);
+    const cStop = findCol(['綁定行程', '景點', '行程', 'stop']);
+    const cSource = findCol(['來源', 'source']);
+
+    if (cAmt < 0 && cTwd < 0) {
+      throw new Error('找不到「金額」或「換算金額(TWD)」欄位，請確認 CSV 格式');
+    }
+
+    // 若原先尚無任何記帳且只有預設 1 位成員（或選擇覆蓋），先準備動態成員對照
+    const shouldPrunePlaceholder = (replaceExisting || trip.expenses.length === 0) && trip.members.length === 1;
+    const placeholderName = shouldPrunePlaceholder ? trip.members[0].name : '';
+
+    if (replaceExisting) {
+      trip.expenses = [];
+      trip.settlements = [];
+    }
+
+    let createdMembersCount = 0;
+    const importedMemberNames = new Set();
+    const ensureMemberByName = (nameRaw) => {
+      const name = String(nameRaw || '').trim() || getMeMember(trip).name;
+      importedMemberNames.add(name);
+      let existing = trip.members.find((m) => m.name === name);
+      if (!existing) {
+        existing = { id: uid(), name, isMe: false };
+        trip.members.push(existing);
+        createdMembersCount += 1;
+      }
+      return existing;
+    };
+
+    const parsedExpenses = [];
+    rows.slice(1).forEach((cols) => {
+      const rawAmt = cAmt >= 0 ? parseNumberClean(cols[cAmt]) : NaN;
+      const rawTwd = cTwd >= 0 ? parseNumberClean(cols[cTwd]) : NaN;
+      if (!Number.isFinite(rawAmt) && !Number.isFinite(rawTwd)) return;
+
+      const cur = (cCur >= 0 && cols[cCur] ? cols[cCur].trim().toUpperCase() : 'TWD') || 'TWD';
+      let rate = cRate >= 0 ? parseNumberClean(cols[cRate]) : NaN;
+      let amount = Number.isFinite(rawAmt) ? rawAmt : rawTwd;
+      let twdAmount = Number.isFinite(rawTwd) ? round2(rawTwd) : NaN;
+
+      if (!Number.isFinite(rate) || rate <= 0) {
+        if (cur === 'TWD') rate = 1;
+        else if (Number.isFinite(twdAmount) && amount > 0) rate = Number((twdAmount / amount).toFixed(8));
+        else rate = getFallbackFxRate(cur);
+      }
+      if (!Number.isFinite(twdAmount)) {
+        twdAmount = round2(amount * rate);
+      }
+
+      const payerName = cPayer >= 0 && cols[cPayer] ? cols[cPayer].trim() : getMeMember(trip).name;
+      const payer = ensureMemberByName(payerName);
+
+      // 解析分攤對象與金額（例："昕 TWD 2,577.81；元 TWD 2,577.80"）
+      const splits = [];
+      const rawSplitsStr = cSplits >= 0 ? String(cols[cSplits] || '').trim() : '';
+      if (rawSplitsStr) {
+        const segs = rawSplitsStr.split(/[；;]+/).map((s) => s.trim()).filter(Boolean);
+        segs.forEach((seg) => {
+          const sm = seg.match(/^(.+?)\s+(?:[A-Z]{3}\s+)?([0-9][0-9,]*(?:\.\d+)?)$/);
+          if (sm) {
+            const mObj = ensureMemberByName(sm[1].trim());
+            const sAmt = parseNumberClean(sm[2]);
+            if (Number.isFinite(sAmt)) {
+              splits.push({ memberId: mObj.id, twdAmount: round2(sAmt) });
+            }
+          } else {
+            const mObj = ensureMemberByName(seg);
+            splits.push({ memberId: mObj.id, twdAmount: 0 });
+          }
+        });
+      }
+
+      let finalSplits = splits;
+      if (finalSplits.length === 0) {
+        finalSplits = [{ memberId: payer.id, twdAmount }];
+      } else if (finalSplits.every((s) => s.twdAmount === 0)) {
+        finalSplits = distributeEqualTwd(twdAmount, finalSplits.map((s) => s.memberId));
+      }
+
+      let splitMode = 'split';
+      if (finalSplits.length === 1) {
+        splitMode = finalSplits[0].memberId === payer.id ? 'separate' : 'behalf';
+      } else if (!finalSplits.some((s) => s.memberId === payer.id)) {
+        splitMode = 'behalf';
+      }
+      const isCustomSplit = finalSplits.length > 1 && finalSplits.some((s) => Math.abs(s.twdAmount - twdAmount / finalSplits.length) > 0.05);
+
+      parsedExpenses.push({
+        id: uid(),
+        dateTime: parseCsvDateTime(cDate >= 0 ? cols[cDate] : '', trip),
+        note: cNote >= 0 ? String(cols[cNote] || '').trim() : '',
+        payerId: payer.id,
+        amount,
+        currency: cur,
+        rate,
+        twdAmount,
+        splitMode,
+        isCustomSplit,
+        splits: finalSplits,
+        stopTitle: cStop >= 0 ? String(cols[cStop] || '').trim() : '',
+        source: (cSource >= 0 && cols[cSource] ? cols[cSource].trim() : '') || '匯入',
+      });
+    });
+
+    if (parsedExpenses.length === 0) {
+      throw new Error('未能從 CSV 解析出任何有效記帳紀錄');
+    }
+
+    // 若原本僅有未使用的預設佔位成員（例如「K」）且不在匯入名單中，自動清理並指定首位匹配者為「我」
+    if (shouldPrunePlaceholder && placeholderName && !importedMemberNames.has(placeholderName) && trip.members.length > 1) {
+      trip.members = trip.members.filter((m) => m.name !== placeholderName);
+      const preferredMe = trip.members.find((m) => m.name === state.userName) || trip.members[0];
+      if (preferredMe) preferredMe.isMe = true;
+    }
+
+    trip.expenses.push(...parsedExpenses);
+    saveState();
+    return { importedCount: parsedExpenses.length, createdMembersCount };
+  }
+
+  function getTripAllStopTitles(trip) {
+    const seen = new Set();
+    const out = [];
+    getSortedDays(trip).forEach((day) => {
+      getSortedStops(day, trip).forEach((stop) => {
+        const t = String(stop.title || '').trim();
+        if (t && !seen.has(t)) {
+          seen.add(t);
+          out.push({ dayIndex: day.dayIndex, title: t });
+        }
+      });
+    });
+    return out;
+  }
+
+  function renderTripLedger(root, sub) {
+    const trip = findTrip(sub.tripId);
+    if (!trip) {
+      popView();
+      return;
+    }
+    ensureTripLedger(trip);
+    const activeTab = sub.ledgerTab || 'expenses'; // 'expenses' | 'settle' | 'report' | 'members'
+    const filterMemberId = sub.filterMemberId || 'all';
+    const filterPaidOnly = Boolean(sub.filterPaidOnly);
+    const stats = computeTripLedgerStats(trip);
+    const me = getMeMember(trip);
+
+    let bodyHtml = '';
+
+    if (activeTab === 'expenses') {
+      const selectedMember = filterMemberId !== 'all' ? trip.members.find((m) => m.id === filterMemberId) : null;
+      const meStat = stats.byId.get(me.id) || { paidTwd: 0, shareTwd: 0 };
+      const selStat = selectedMember ? (stats.byId.get(selectedMember.id) || { paidTwd: 0, shareTwd: 0 }) : null;
+
+      const visibleExpenses = [...trip.expenses]
+        .filter((e) => {
+          if (!selectedMember) return true;
+          if (filterPaidOnly) return e.payerId === selectedMember.id;
+          const inSplit = (e.splits || []).some((sp) => sp.memberId === selectedMember.id && Number(sp.twdAmount) > 0);
+          return e.payerId === selectedMember.id || inSplit;
+        })
+        .sort((a, b) => (b.dateTime || '').localeCompare(a.dateTime || ''));
+
+      // 依日期分組（新到舊）
+      const groups = [];
+      const groupMap = new Map();
+      visibleExpenses.forEach((e) => {
+        const ymd = String(e.dateTime || '').slice(0, 10) || '未指定日期';
+        if (!groupMap.has(ymd)) {
+          const g = { ymd, items: [], subtotal: 0 };
+          groupMap.set(ymd, g);
+          groups.push(g);
+        }
+        const g = groupMap.get(ymd);
+        g.items.push(e);
+        g.subtotal = round2(g.subtotal + round2(e.twdAmount));
+      });
+
+      bodyHtml = `
+        <section class="ledger-summary-card">
+          ${selectedMember ? `
+            <div class="ledger-stat-col">
+              <div class="ledger-stat-label">${escapeHtml(selectedMember.name)} 的總支出（分攤）</div>
+              <div class="ledger-stat-amount"><span class="ledger-stat-cur">TWD</span>${formatMoney(selStat.shareTwd)}</div>
+              <div class="ledger-stat-sub">全團總支出 TWD ${formatMoney(stats.totalTwd)}</div>
+            </div>
+            <div class="ledger-stat-col">
+              <div class="ledger-stat-label">${escapeHtml(selectedMember.name)} 先付總額</div>
+              <div class="ledger-stat-amount"><span class="ledger-stat-cur">TWD</span>${formatMoney(selStat.paidTwd)}</div>
+              <div class="ledger-stat-sub">${visibleExpenses.length} 筆相關紀錄</div>
+            </div>
+          ` : `
+            <div class="ledger-stat-col">
+              <div class="ledger-stat-label">行程總支出</div>
+              <div class="ledger-stat-amount"><span class="ledger-stat-cur">TWD</span>${formatMoney(stats.totalTwd)}</div>
+              <div class="ledger-stat-sub">共 ${trip.expenses.length} 筆紀錄</div>
+            </div>
+            <div class="ledger-stat-col">
+              <div class="ledger-stat-label">我的總支出（${escapeHtml(me.name)}）</div>
+              <div class="ledger-stat-amount"><span class="ledger-stat-cur">TWD</span>${formatMoney(meStat.shareTwd)}</div>
+              <div class="ledger-stat-sub">我已先付 TWD ${formatMoney(meStat.paidTwd)}</div>
+            </div>
+          `}
+        </section>
+
+        <div class="ledger-filter-bar">
+          <select class="ledger-filter-select" id="ledger-member-filter" aria-label="篩選成員">
+            <option value="all" ${filterMemberId === 'all' ? 'selected' : ''}>全部成員的紀錄（總支出）</option>
+            ${trip.members.map((m) => `
+              <option value="${m.id}" ${filterMemberId === m.id ? 'selected' : ''}>只看 ${escapeHtml(m.name)}${m.isMe ? '（我自己）' : ''}</option>
+            `).join('')}
+          </select>
+          ${selectedMember ? `
+            <button type="button" class="pill-action-btn ${filterPaidOnly ? 'primary' : ''}" id="btn-toggle-paid-only">
+              ${filterPaidOnly ? '只看他付的 ✓' : '包含分攤與付款'}
+            </button>
+          ` : ''}
+        </div>
+
+        ${groups.length === 0 ? `
+          <div class="info-card" style="text-align:center;">
+            <div style="font-size:15px;font-weight:650;">尚無記帳紀錄</div>
+            <div class="caption" style="margin:6px 0 14px;">點右上角「+ 記一筆」開始記錄消費，或切換到「報表」分頁匯入 CSV 檔案。</div>
+            <button type="button" class="pill-action-btn primary" id="btn-add-exp-empty">${iconHtml('plus')}<span>記第一筆帳</span></button>
+          </div>
+        ` : groups.map((g) => `
+          <div class="ledger-date-group">
+            <div class="ledger-date-header">
+              <span>${escapeHtml(formatExpenseDateHeader(g.ymd))}</span>
+              <span>小計 TWD ${formatMoney(g.subtotal)}</span>
+            </div>
+            ${g.items.map((e) => {
+              const payerName = getMemberName(trip, e.payerId);
+              const hhmm = String(e.dateTime || '').slice(11, 16) || '';
+              const splits = Array.isArray(e.splits) && e.splits.length ? e.splits : [{ memberId: e.payerId, twdAmount: e.twdAmount }];
+              let splitDesc = '';
+              let badgeCls = '';
+              let badgeText = e.payerId === me.id ? '我付' : `${payerName}付`;
+              if (splits.length === 1 && splits[0].memberId === e.payerId) {
+                splitDesc = '個人支出';
+                if (e.payerId === me.id) badgeCls = 'mine';
+              } else if (!splits.some((s) => s.memberId === e.payerId)) {
+                const who = splits.map((s) => getMemberName(trip, s.memberId)).join('、');
+                splitDesc = `幫 ${who} 代付`;
+                badgeCls = 'behalf';
+                badgeText = '代付';
+              } else {
+                splitDesc = `分給 ${splits.length} 人${e.isCustomSplit ? '（自訂）' : ''}`;
+                if (e.payerId === me.id) badgeCls = 'mine';
+              }
+              return `
+                <button type="button" class="expense-card" data-edit-exp="${e.id}">
+                  <div class="expense-left">
+                    <div class="expense-note">${escapeHtml(e.note || '未填寫備註')}</div>
+                    <div class="expense-meta">
+                      ${hhmm ? `<span>${escapeHtml(hhmm)}</span><span>·</span>` : ''}
+                      <span>${escapeHtml(payerName)}付</span>
+                      <span>·</span>
+                      <span>${escapeHtml(splitDesc)}</span>
+                    </div>
+                    ${e.stopTitle ? `<span class="expense-stop-tag">${iconHtml('mappin')}<span>${escapeHtml(e.stopTitle)}</span></span>` : ''}
+                  </div>
+                  <div class="expense-right">
+                    <div class="expense-orig">${escapeHtml(e.currency)} ${formatOrigAmount(e.amount, e.currency)}</div>
+                    ${e.currency !== 'TWD' ? `<div class="expense-twd">≈ TWD ${formatMoney(e.twdAmount)}</div>` : ''}
+                    <span class="expense-badge ${badgeCls}">${escapeHtml(badgeText)}</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `).join('')}
+      `;
+    } else if (activeTab === 'settle') {
+      bodyHtml = `
+        <section class="info-card">
+          <div style="font-size:15px;font-weight:700;margin-bottom:10px;">每人狀態（TWD）</div>
+          ${stats.memberStats.map((r) => {
+            const isSettled = Math.abs(r.net) < 0.05;
+            const pillCls = isSettled ? '' : (r.net > 0 ? 'pos' : 'neg');
+            const pillText = isSettled
+              ? '打平'
+              : (r.net > 0 ? `應收 +${formatMoney(r.net)}` : `應付 -${formatMoney(Math.abs(r.net))}`);
+            return `
+              <div class="settle-member-row">
+                <span class="member-avatar-dot" style="background:${getMemberColor(trip, r.member.id)};">${escapeHtml(r.member.name.slice(0, 1))}</span>
+                <div class="settle-member-info">
+                  <div class="settle-member-name">
+                    <span>${escapeHtml(r.member.name)}</span>
+                    ${r.member.isMe ? '<span class="meta-chip">我</span>' : ''}
+                  </div>
+                  <div class="settle-member-sub">付 TWD ${formatMoney(r.paidTwd)} · 分 TWD ${formatMoney(r.shareTwd)}</div>
+                </div>
+                <span class="balance-pill ${pillCls}">${escapeHtml(pillText)}</span>
+              </div>
+            `;
+          }).join('')}
+        </section>
+
+        <section class="info-card">
+          <div style="font-size:15px;font-weight:700;margin-bottom:10px;">最少轉帳建議</div>
+          ${stats.transfers.length === 0 ? `
+            <div style="text-align:center;padding:12px 6px;">
+              <div style="font-size:15px;font-weight:700;color:var(--text);">帳目已全部結清</div>
+              <div class="caption" style="margin-top:4px;">目前沒有人欠誰，全部成員皆已打平。</div>
+            </div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${stats.transfers.map((t, idx) => `
+                <div class="transfer-row">
+                  <div class="transfer-text">
+                    <strong>${escapeHtml(t.from.name)}</strong> 轉給 <strong>${escapeHtml(t.to.name)}</strong><br/>
+                    <span style="font-weight:700;">TWD ${formatMoney(t.twdAmount)}</span>
+                  </div>
+                  <button type="button" class="pill-action-btn primary" data-quick-settle="${idx}">標記已還</button>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>
+
+        <section class="info-card" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:15px;font-weight:700;">手動記一筆還款</div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" for="settle-from">誰還</label>
+              <select class="form-input" id="settle-from">
+                <option value="">選擇成員</option>
+                ${trip.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="settle-to">還給誰</label>
+              <select class="form-input" id="settle-to">
+                <option value="">選擇成員</option>
+                ${trip.members.map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input class="form-input" type="number" inputmode="decimal" step="0.01" min="0" id="settle-amt" placeholder="金額（TWD）" style="flex:1;" />
+            <button type="button" class="pill-action-btn primary" id="btn-record-settle" style="padding:0 18px;">記錄</button>
+          </div>
+          ${trip.settlements.length > 0 ? `
+            <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px;">
+              <div class="caption">已記錄的還款（${trip.settlements.length} 筆）</div>
+              ${trip.settlements.map((s) => `
+                <div class="transfer-row">
+                  <div class="transfer-text">
+                    ${escapeHtml(getMemberName(trip, s.fromId))} → ${escapeHtml(getMemberName(trip, s.toId))} · <strong>TWD ${formatMoney(s.twdAmount)}</strong>
+                    <div class="caption">${escapeHtml(formatCsvDateTime(s.dateTime))}</div>
+                  </div>
+                  <button type="button" class="text-btn" data-del-settle="${s.id}" style="color:var(--danger);font-size:12.5px;">刪除</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+      `;
+    } else if (activeTab === 'report') {
+      const rOnlyMe = Boolean(sub.reportOnlyMe);
+      const rPayer = sub.reportPayer || 'all';
+      const reportRows = getFilteredReportExpenses(trip, { onlyMe: rOnlyMe, payerFilter: rPayer });
+      const reportTotal = round2(reportRows.reduce((s, e) => s + round2(e.twdAmount), 0));
+
+      bodyHtml = `
+        <section class="info-card" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="font-size:15px;font-weight:700;">匯出報表（CSV）</div>
+          <div class="report-btn-grid">
+            <button type="button" class="pill-action-btn primary" id="btn-exp-csv-full">${iconHtml('upload')}<span>匯出記帳 CSV</span></button>
+            <button type="button" class="pill-action-btn" id="btn-exp-csv-twd">${iconHtml('upload')}<span>記帳 CSV（只有 TWD）</span></button>
+            <button type="button" class="pill-action-btn" id="btn-exp-csv-settle">${iconHtml('upload')}<span>匯出結算 CSV</span></button>
+          </div>
+          <div class="ledger-filter-bar">
+            <label class="check-toggle-row" style="margin-right:6px;">
+              <input type="checkbox" id="report-only-me" ${rOnlyMe ? 'checked' : ''} />
+              <span>只看我的部分</span>
+            </label>
+            <select class="ledger-filter-select" id="report-payer-filter" style="min-width:130px;">
+              <option value="all" ${rPayer === 'all' ? 'selected' : ''}>全部人付的</option>
+              ${trip.members.map((m) => `<option value="${m.id}" ${rPayer === m.id ? 'selected' : ''}>${escapeHtml(m.name)} 付的</option>`).join('')}
+            </select>
+          </div>
+        </section>
+
+        <section class="info-card" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:15px;font-weight:700;">匯入 CSV 記帳紀錄</div>
+          <div class="caption" style="line-height:1.5;">
+            相容標準 10 欄記帳報表 CSV（日期時間、備註、付款人、金額、幣別、匯率、換算金額(TWD)、分攤對象與金額、綁定行程、來源），會自動建立成員並填入所有明細。
+          </div>
+          <div class="report-btn-grid">
+            <button type="button" class="pill-action-btn primary" id="btn-imp-csv-append">${iconHtml('download')}<span>匯入 CSV（加入現有）</span></button>
+            <button type="button" class="pill-action-btn" id="btn-imp-csv-replace">${iconHtml('download')}<span>匯入 CSV（覆蓋重匯）</span></button>
+            <input type="file" id="ledger-csv-file-input" accept=".csv,text/csv" hidden />
+          </div>
+        </section>
+
+        <section class="info-card" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:15px;font-weight:700;margin-bottom:2px;">旅程資訊</div>
+          <div class="caption">名稱：${escapeHtml(trip.title)}</div>
+          <div class="caption">日期：${formatMD(trip.startDate)} 至 ${formatMD(trip.endDate)}</div>
+          <div class="caption">主幣別：TWD</div>
+          <div class="caption">篩選總支出：<strong>TWD ${formatMoney(reportTotal)}</strong>（${reportRows.length} 筆）</div>
+          <div class="caption">產生時間：${formatDateTimeNow()}</div>
+        </section>
+
+        <section class="info-card">
+          <div style="font-size:15px;font-weight:700;margin-bottom:8px;">成員清單（${trip.members.length} 人）</div>
+          <div class="member-chips-row">
+            ${trip.members.map((m) => `<span class="meta-chip">${escapeHtml(m.name)}${m.isMe ? '（我）' : ''}</span>`).join('')}
+          </div>
+        </section>
+
+        <section class="info-card">
+          <div style="font-size:15px;font-weight:700;margin-bottom:4px;">記帳明細預覽（${reportRows.length} 筆）</div>
+          ${reportRows.length === 0 ? '<div class="caption" style="padding:10px 0;">此篩選條件下尚無記帳明細。</div>' : `
+            <div class="report-table-wrap">
+              <table class="report-table">
+                <thead>
+                  <tr>
+                    <th>日期時間</th>
+                    <th>備註</th>
+                    <th>付款人</th>
+                    <th class="num">原幣金額</th>
+                    <th class="num">TWD</th>
+                    <th>分攤對象</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${reportRows.map((e) => `
+                    <tr>
+                      <td style="white-space:nowrap;">${escapeHtml(formatCsvDateTime(e.dateTime))}</td>
+                      <td>${escapeHtml(e.note || '')}</td>
+                      <td style="white-space:nowrap;">${escapeHtml(getMemberName(trip, e.payerId))}</td>
+                      <td class="num">${escapeHtml(e.currency)} ${formatOrigAmount(e.amount, e.currency)}</td>
+                      <td class="num">${formatMoney(e.twdAmount)}</td>
+                      <td>${escapeHtml(formatSplitsText(trip, e))}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </section>
+      `;
+    } else if (activeTab === 'members') {
+      bodyHtml = `
+        <section class="info-card" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:15px;font-weight:700;">新增行程成員</div>
+          <div style="display:flex;gap:8px;">
+            <input class="form-input" id="f-new-member-name" placeholder="輸入成員名稱（例：元、小明）" style="flex:1;" />
+            <button type="button" class="pill-action-btn primary" id="btn-add-member" style="padding:0 16px;">新增</button>
+          </div>
+        </section>
+
+        ${stats.memberStats.map((r) => `
+          <article class="member-manage-card">
+            <div class="member-manage-head">
+              <span class="member-avatar-dot" style="background:${getMemberColor(trip, r.member.id)};">${escapeHtml(r.member.name.slice(0, 1))}</span>
+              <div class="settle-member-info">
+                <div class="settle-member-name">
+                  <span>${escapeHtml(r.member.name)}</span>
+                  ${r.member.isMe ? '<span class="meta-chip">我</span>' : ''}
+                </div>
+                <div class="settle-member-sub">已付 TWD ${formatMoney(r.paidTwd)} · 實際支出 TWD ${formatMoney(r.shareTwd)}</div>
+              </div>
+            </div>
+            <div class="member-manage-actions">
+              ${!r.member.isMe ? `<button type="button" class="pill-action-btn" data-set-me="${r.member.id}">設為我自己</button>` : ''}
+              <button type="button" class="pill-action-btn" data-rename-member="${r.member.id}">${iconHtml('pencil')}<span>改名</span></button>
+              ${trip.members.length > 1 ? `<button type="button" class="pill-action-btn danger" data-del-member="${r.member.id}">${iconHtml('trash')}<span>移除</span></button>` : ''}
+            </div>
+          </article>
+        `).join('')}
+      `;
+    }
+
+    root.innerHTML = `
+      <div>
+        <header class="sub-nav">
+          <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
+          <div class="sub-nav-title">${escapeHtml(trip.title)} 記帳</div>
+          <button type="button" class="sub-nav-action" id="btn-open-add-exp">+ 記一筆</button>
+        </header>
+
+        <div class="ledger-tabs-wrap">
+          <div class="segmented" role="tablist" aria-label="記帳分頁">
+            <button type="button" class="seg-btn ${activeTab === 'expenses' ? 'active' : ''}" data-ledger-tab="expenses">記帳</button>
+            <button type="button" class="seg-btn ${activeTab === 'settle' ? 'active' : ''}" data-ledger-tab="settle">結算</button>
+            <button type="button" class="seg-btn ${activeTab === 'report' ? 'active' : ''}" data-ledger-tab="report">報表</button>
+            <button type="button" class="seg-btn ${activeTab === 'members' ? 'active' : ''}" data-ledger-tab="members">成員</button>
+          </div>
+        </div>
+
+        <div class="trip-sub-pad">
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-open-add-exp').addEventListener('click', () => openExpenseModal(trip, null));
+
+    root.querySelectorAll('[data-ledger-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sub.ledgerTab = btn.dataset.ledgerTab;
+        render();
+      });
+    });
+
+    if (activeTab === 'expenses') {
+      const memFilter = document.getElementById('ledger-member-filter');
+      if (memFilter) {
+        memFilter.addEventListener('change', () => {
+          sub.filterMemberId = memFilter.value;
+          if (sub.filterMemberId === 'all') sub.filterPaidOnly = false;
+          render();
+        });
+      }
+      const paidToggle = document.getElementById('btn-toggle-paid-only');
+      if (paidToggle) {
+        paidToggle.addEventListener('click', () => {
+          sub.filterPaidOnly = !sub.filterPaidOnly;
+          render();
+        });
+      }
+      const emptyBtn = document.getElementById('btn-add-exp-empty');
+      if (emptyBtn) emptyBtn.addEventListener('click', () => openExpenseModal(trip, null));
+      root.querySelectorAll('[data-edit-exp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = trip.expenses.find((x) => x.id === btn.dataset.editExp);
+          if (item) openExpenseModal(trip, item);
+        });
+      });
+    } else if (activeTab === 'settle') {
+      root.querySelectorAll('[data-quick-settle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = stats.transfers[Number(btn.dataset.quickSettle)];
+          if (!t) return;
+          trip.settlements.push({
+            id: uid(),
+            fromId: t.from.id,
+            toId: t.to.id,
+            twdAmount: t.twdAmount,
+            dateTime: formatNowLocalDateTime(),
+            note: '依結算建議還款',
+          });
+          saveState();
+          showToast(`已記錄 ${t.from.name} 轉給 ${t.to.name} TWD ${formatMoney(t.twdAmount)}`);
+          render();
+        });
+      });
+
+      const recBtn = document.getElementById('btn-record-settle');
+      if (recBtn) {
+        recBtn.addEventListener('click', () => {
+          const fromId = document.getElementById('settle-from').value;
+          const toId = document.getElementById('settle-to').value;
+          const amt = round2(parseNumberClean(document.getElementById('settle-amt').value));
+          if (!fromId || !toId) {
+            showToast('請選擇還款人與收款人');
+            return;
+          }
+          if (fromId === toId) {
+            showToast('還款人與收款人不能是同一人');
+            return;
+          }
+          if (!Number.isFinite(amt) || amt <= 0) {
+            showToast('請輸入正確的還款金額');
+            return;
+          }
+          trip.settlements.push({
+            id: uid(),
+            fromId,
+            toId,
+            twdAmount: amt,
+            dateTime: formatNowLocalDateTime(),
+            note: '手動還款',
+          });
+          saveState();
+          showToast('已記錄還款');
+          render();
+        });
+      }
+
+      root.querySelectorAll('[data-del-settle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!confirm('確定要刪除這筆還款紀錄嗎？')) return;
+          trip.settlements = trip.settlements.filter((s) => s.id !== btn.dataset.delSettle);
+          saveState();
+          showToast('已刪除還款紀錄');
+          render();
+        });
+      });
+    } else if (activeTab === 'report') {
+      const stamp = toYMD(new Date()).replace(/-/g, '');
+      const safeTitle = (trip.title || 'TransitTrip').replace(/[\\/:*?"<>|\s]+/g, '_');
+      const onlyMeEl = document.getElementById('report-only-me');
+      const payerEl = document.getElementById('report-payer-filter');
+      if (onlyMeEl) {
+        onlyMeEl.addEventListener('change', () => {
+          sub.reportOnlyMe = onlyMeEl.checked;
+          render();
+        });
+      }
+      if (payerEl) {
+        payerEl.addEventListener('change', () => {
+          sub.reportPayer = payerEl.value;
+          render();
+        });
+      }
+
+      document.getElementById('btn-exp-csv-full').addEventListener('click', () => {
+        const csv = buildExpensesCsv(trip, { twdOnly: false, onlyMe: Boolean(sub.reportOnlyMe), payerFilter: sub.reportPayer || 'all' });
+        downloadCsvFile(`${safeTitle}_記帳報表_${stamp}.csv`, csv);
+        showToast('已匯出記帳 CSV 報表');
+      });
+      document.getElementById('btn-exp-csv-twd').addEventListener('click', () => {
+        const csv = buildExpensesCsv(trip, { twdOnly: true, onlyMe: Boolean(sub.reportOnlyMe), payerFilter: sub.reportPayer || 'all' });
+        downloadCsvFile(`${safeTitle}_記帳報表_TWD_${stamp}.csv`, csv);
+        showToast('已匯出 TWD 精簡版 CSV');
+      });
+      document.getElementById('btn-exp-csv-settle').addEventListener('click', () => {
+        const csv = buildSettlementCsv(trip);
+        downloadCsvFile(`${safeTitle}_結算報表_${stamp}.csv`, csv);
+        showToast('已匯出結算 CSV 報表');
+      });
+
+      const csvInput = document.getElementById('ledger-csv-file-input');
+      let pendingReplace = false;
+      document.getElementById('btn-imp-csv-append').addEventListener('click', () => {
+        pendingReplace = false;
+        csvInput.value = '';
+        csvInput.click();
+      });
+      document.getElementById('btn-imp-csv-replace').addEventListener('click', () => {
+        if (trip.expenses.length > 0 && !confirm('確定要清空目前記帳紀錄並以匯入的 CSV 覆蓋嗎？')) return;
+        pendingReplace = true;
+        csvInput.value = '';
+        csvInput.click();
+      });
+      csvInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const res = importExpensesCsvText(trip, text, pendingReplace);
+          sub.ledgerTab = 'expenses';
+          showToast(`已成功匯入 ${res.importedCount} 筆記帳紀錄${res.createdMembersCount ? `（新增 ${res.createdMembersCount} 位成員）` : ''}`);
+          render();
+        } catch (err) {
+          showToast(err.message || 'CSV 匯入失敗');
+        }
+      });
+    } else if (activeTab === 'members') {
+      const addMemInput = document.getElementById('f-new-member-name');
+      const doAddMember = () => {
+        const name = addMemInput.value.trim();
+        if (!name) {
+          showToast('請輸入成員名稱');
+          return;
+        }
+        if (trip.members.some((m) => m.name === name)) {
+          showToast('已有相同名稱的成員');
+          return;
+        }
+        trip.members.push({ id: uid(), name, isMe: false });
+        saveState();
+        showToast(`已新增成員「${name}」`);
+        render();
+      };
+      document.getElementById('btn-add-member').addEventListener('click', doAddMember);
+      addMemInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') doAddMember();
+      });
+
+      root.querySelectorAll('[data-set-me]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.setMe;
+          trip.members.forEach((m) => { m.isMe = m.id === id; });
+          saveState();
+          showToast(`已將「${getMemberName(trip, id)}」設為自己`);
+          render();
+        });
+      });
+
+      root.querySelectorAll('[data-rename-member]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const member = trip.members.find((m) => m.id === btn.dataset.renameMember);
+          if (!member) return;
+          const nextName = prompt('修改成員名稱：', member.name);
+          if (nextName === null) return;
+          const clean = nextName.trim();
+          if (!clean) {
+            showToast('名稱不可空白');
+            return;
+          }
+          if (trip.members.some((m) => m.id !== member.id && m.name === clean)) {
+            showToast('已有相同名稱的成員');
+            return;
+          }
+          member.name = clean;
+          saveState();
+          showToast('已更新成員名稱');
+          render();
+        });
+      });
+
+      root.querySelectorAll('[data-del-member]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delMember;
+          const member = trip.members.find((m) => m.id === id);
+          if (!member || trip.members.length <= 1) return;
+          const usedCount = trip.expenses.filter((e) => e.payerId === id || (e.splits || []).some((s) => s.memberId === id)).length;
+          if (usedCount > 0) {
+            showToast(`「${member.name}」尚有 ${usedCount} 筆相關記帳紀錄，無法直接移除`);
+            return;
+          }
+          if (!confirm(`確定要移除成員「${member.name}」嗎？`)) return;
+          trip.members = trip.members.filter((m) => m.id !== id);
+          if (!trip.members.some((m) => m.isMe)) trip.members[0].isMe = true;
+          saveState();
+          showToast(`已移除成員「${member.name}」`);
+          render();
+        });
+      });
+    }
+  }
+
+  function openExpenseModal(trip, existing) {
+    ensureTripLedger(trip);
+    const isEdit = Boolean(existing);
+    const me = getMeMember(trip);
+    const allStops = getTripAllStopTitles(trip);
+
+    let currency = existing ? (existing.currency || 'TWD') : defaultCurrencyForTrip(trip);
+    let rate = existing ? (Number(existing.rate) || 1) : (currency === 'TWD' ? 1 : getFallbackFxRate(currency));
+    let rateTag = existing ? '已儲存' : (currency === 'TWD' ? '基準幣' : '查詢中...');
+    let splitMode = existing ? (existing.splitMode || 'split') : 'split'; // 'split' | 'behalf' | 'separate'
+    let payerId = existing ? existing.payerId : me.id;
+    let selectedIds = existing && Array.isArray(existing.splits) && existing.splits.length > 0
+      ? existing.splits.map((s) => s.memberId)
+      : trip.members.map((m) => m.id);
+    let isCustomSplit = existing ? Boolean(existing.isCustomSplit) : false;
+    const customAmounts = {};
+    if (existing && Array.isArray(existing.splits) && existing.rate > 0) {
+      existing.splits.forEach((sp) => {
+        customAmounts[sp.memberId] = String(round2(sp.twdAmount / existing.rate));
+      });
+    }
+
+    const initDateTime = existing && existing.dateTime ? existing.dateTime.slice(0, 16) : formatNowLocalDateTime();
+    const curStop = existing ? (existing.stopTitle || '') : '';
+    const hasCustomStop = curStop && !allStops.some((s) => s.title === curStop);
+
+    openModal({
+      title: isEdit ? '編輯記帳' : '記一筆',
+      confirmText: isEdit ? '儲存' : '加入',
+      bodyHtml: `
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-exp-amt">金額</label>
+            <input class="form-input" type="number" inputmode="decimal" step="any" min="0" id="f-exp-amt" placeholder="輸入金額" value="${existing ? escapeHtml(String(existing.amount)) : ''}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-exp-cur">幣別</label>
+            <select class="form-input" id="f-exp-cur">
+              ${CURRENCIES.map((c) => `<option value="${c.code}" ${c.code === currency ? 'selected' : ''}>${c.code} ${c.name}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="rate-box" id="f-exp-rate-box" ${currency === 'TWD' ? 'hidden' : ''}>
+          <div class="rate-box-top">
+            <span id="f-exp-rate-text">匯率：1 ${escapeHtml(currency)} = ${rate} TWD</span>
+            <span class="rate-tag" id="f-exp-rate-tag">${escapeHtml(rateTag)}</span>
+          </div>
+          <input class="form-input" type="number" inputmode="decimal" step="any" min="0" id="f-exp-rate-manual" placeholder="手動改匯率（留空使用即時匯率）" value="${existing && currency !== 'TWD' ? escapeHtml(String(existing.rate)) : ''}" />
+          <div class="caption" id="f-exp-twd-preview">換算金額：TWD 0.00</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">付款與分攤方式</label>
+          <div class="segmented" id="f-exp-mode-seg">
+            <button type="button" class="seg-btn ${splitMode === 'split' ? 'active' : ''}" data-exp-mode="split">一起分攤</button>
+            <button type="button" class="seg-btn ${splitMode === 'behalf' ? 'active' : ''}" data-exp-mode="behalf">幫人代付</button>
+            <button type="button" class="seg-btn ${splitMode === 'separate' ? 'active' : ''}" data-exp-mode="separate" ${isEdit ? 'disabled title="編輯單筆時不支援拆成多筆"' : ''}>各付各的</button>
+          </div>
+        </div>
+
+        <div class="form-group" id="f-exp-payer-group" ${splitMode === 'separate' ? 'hidden' : ''}>
+          <label class="form-label" for="f-exp-payer">誰付的</label>
+          <select class="form-input" id="f-exp-payer">
+            ${trip.members.map((m) => `<option value="${m.id}" ${m.id === payerId ? 'selected' : ''}>${escapeHtml(m.name)}${m.isMe ? '（我）' : ''}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" id="f-exp-members-label">誰要分攤</label>
+          <div class="member-chips-row" id="f-exp-member-chips">
+            ${trip.members.map((m) => `
+              <button type="button" class="member-chip ${selectedIds.includes(m.id) ? 'active' : ''}" data-split-member="${m.id}">
+                ${escapeHtml(m.name)}
+              </button>
+            `).join('')}
+          </div>
+          <label class="check-toggle-row" style="margin-top:8px;">
+            <input type="checkbox" id="f-exp-custom-split" ${isCustomSplit ? 'checked' : ''} />
+            <span id="f-exp-custom-label">每個人金額不一樣（自訂）</span>
+          </label>
+          <div class="custom-split-list" id="f-exp-custom-box" ${isCustomSplit ? '' : 'hidden'}></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="f-exp-note">備註（買了什麼）</label>
+          <input class="form-input" id="f-exp-note" placeholder="例：便利商店早餐、黑5 和牛燒肉" value="${escapeHtml(existing ? existing.note || '' : '')}" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="f-exp-dt">日期時間</label>
+            <input class="form-input" type="datetime-local" id="f-exp-dt" value="${escapeHtml(initDateTime)}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-exp-stop">綁定行程（選填）</label>
+            <select class="form-input" id="f-exp-stop">
+              <option value="">不綁定</option>
+              ${hasCustomStop ? `<option value="${escapeHtml(curStop)}" selected>${escapeHtml(curStop)}</option>` : ''}
+              ${allStops.map((s) => `<option value="${escapeHtml(s.title)}" ${s.title === curStop ? 'selected' : ''}>D${s.dayIndex + 1} · ${escapeHtml(s.title)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        ${isEdit ? `
+          <div style="margin-top:6px;">
+            <button type="button" class="pill-action-btn danger" id="btn-del-expense" style="width:100%;">${iconHtml('trash')}<span>刪除此筆記帳</span></button>
+          </div>
+        ` : ''}
+      `,
+      onMount(el) {
+        const amtEl = el.querySelector('#f-exp-amt');
+        const curEl = el.querySelector('#f-exp-cur');
+        const rateBox = el.querySelector('#f-exp-rate-box');
+        const rateText = el.querySelector('#f-exp-rate-text');
+        const rateTagEl = el.querySelector('#f-exp-rate-tag');
+        const rateManualEl = el.querySelector('#f-exp-rate-manual');
+        const twdPreview = el.querySelector('#f-exp-twd-preview');
+        const payerGroup = el.querySelector('#f-exp-payer-group');
+        const payerEl = el.querySelector('#f-exp-payer');
+        const memLabel = el.querySelector('#f-exp-members-label');
+        const customCheck = el.querySelector('#f-exp-custom-split');
+        const customLabel = el.querySelector('#f-exp-custom-label');
+        const customBox = el.querySelector('#f-exp-custom-box');
+
+        const getEffectiveRate = () => {
+          if (currency === 'TWD') return 1;
+          const manual = parseNumberClean(rateManualEl.value);
+          return Number.isFinite(manual) && manual > 0 ? manual : rate;
+        };
+
+        const updatePreview = () => {
+          const r = getEffectiveRate();
+          const a = parseNumberClean(amtEl.value);
+          rateBox.hidden = currency === 'TWD';
+          rateText.textContent = `匯率：1 ${currency} = ${r} TWD`;
+          const twd = Number.isFinite(a) && a > 0 ? round2(a * r) : 0;
+          if (splitMode === 'separate' && !isCustomSplit && selectedIds.length > 1) {
+            twdPreview.textContent = `每人 ≈ TWD ${formatMoney(twd)}（共 ${selectedIds.length} 筆，合計 TWD ${formatMoney(round2(twd * selectedIds.length))}）`;
+          } else {
+            twdPreview.textContent = `換算金額：TWD ${formatMoney(twd)}`;
+          }
+        };
+
+        const refreshCustomSplitInputs = () => {
+          customBox.hidden = !isCustomSplit;
+          if (!isCustomSplit) return;
+          if (selectedIds.length === 0) {
+            customBox.innerHTML = '<div class="caption">請先點選至少一位成員</div>';
+            return;
+          }
+          customBox.innerHTML = selectedIds.map((mid) => `
+            <div class="custom-split-row">
+              <span class="custom-split-name">${escapeHtml(getMemberName(trip, mid))}</span>
+              <input class="custom-split-input" type="number" inputmode="decimal" step="any" min="0" data-custom-amt="${mid}" placeholder="${escapeHtml(currency)} 金額" value="${escapeHtml(customAmounts[mid] || '')}" />
+            </div>
+          `).join('') + `<div class="caption" id="f-custom-sum-hint" style="margin-top:4px;text-align:right;"></div>`;
+
+          const updateCustomSum = () => {
+            let sum = 0;
+            customBox.querySelectorAll('[data-custom-amt]').forEach((inp) => {
+              customAmounts[inp.dataset.customAmt] = inp.value;
+              const v = parseNumberClean(inp.value);
+              if (Number.isFinite(v) && v > 0) sum += v;
+            });
+            const hint = customBox.querySelector('#f-custom-sum-hint');
+            if (!hint) return;
+            const totalEntered = parseNumberClean(amtEl.value);
+            if (splitMode === 'separate') {
+              hint.textContent = `合計 ${currency} ${formatOrigAmount(sum, currency)}（將分別建立 ${selectedIds.length} 筆）`;
+            } else if (Number.isFinite(totalEntered) && totalEntered > 0) {
+              const diff = round2(totalEntered - sum);
+              hint.textContent = Math.abs(diff) < 0.01
+                ? `自訂合計已相符（${currency} ${formatOrigAmount(sum, currency)}）`
+                : `目前自訂合計 ${currency} ${formatOrigAmount(sum, currency)}，與總金額差 ${diff > 0 ? '+' : ''}${diff}`;
+            } else {
+              hint.textContent = `自訂合計：${currency} ${formatOrigAmount(sum, currency)}`;
+            }
+          };
+
+          customBox.querySelectorAll('[data-custom-amt]').forEach((inp) => {
+            inp.addEventListener('input', updateCustomSum);
+          });
+          updateCustomSum();
+        };
+
+        const syncModeUi = () => {
+          el.querySelectorAll('[data-exp-mode]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.expMode === splitMode);
+          });
+          payerGroup.hidden = splitMode === 'separate';
+          if (splitMode === 'split') {
+            memLabel.textContent = '幫誰買 / 誰要分攤';
+            customLabel.textContent = '每個人金額不一樣（自訂分攤）';
+          } else if (splitMode === 'behalf') {
+            memLabel.textContent = '幫誰代付（可單選或多選）';
+            customLabel.textContent = '每個人代付金額不一樣（自訂）';
+          } else {
+            memLabel.textContent = '哪些成員各付各的（將自動建立各自支出）';
+            customLabel.textContent = '每個人自己付的金額不一樣';
+          }
+          el.querySelectorAll('[data-split-member]').forEach((b) => {
+            b.classList.toggle('active', selectedIds.includes(b.dataset.splitMember));
+          });
+          refreshCustomSplitInputs();
+          updatePreview();
+        };
+
+        const loadLiveRate = async (code) => {
+          if (code === 'TWD') {
+            rate = 1;
+            rateTag = '基準幣';
+            rateTagEl.textContent = rateTag;
+            updatePreview();
+            return;
+          }
+          rateTagEl.textContent = '更新匯率中...';
+          const info = await getLiveFxRateToTwd(code);
+          if (currency !== code) return;
+          rate = info.rate;
+          rateTag = info.label;
+          rateTagEl.textContent = rateTag;
+          updatePreview();
+        };
+
+        curEl.addEventListener('change', () => {
+          currency = curEl.value;
+          rateManualEl.value = '';
+          loadLiveRate(currency);
+          refreshCustomSplitInputs();
+        });
+        amtEl.addEventListener('input', () => {
+          updatePreview();
+          if (isCustomSplit) refreshCustomSplitInputs();
+        });
+        rateManualEl.addEventListener('input', updatePreview);
+        payerEl.addEventListener('change', () => {
+          payerId = payerEl.value;
+          if (splitMode === 'behalf' && trip.members.length > 1) {
+            const others = trip.members.filter((m) => m.id !== payerId).map((m) => m.id);
+            if (others.length > 0) selectedIds = [others[0]];
+            syncModeUi();
+          }
+        });
+
+        el.querySelectorAll('[data-exp-mode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            splitMode = btn.dataset.expMode;
+            if (splitMode === 'behalf' && trip.members.length > 1) {
+              const others = trip.members.filter((m) => m.id !== payerId).map((m) => m.id);
+              selectedIds = others.length > 0 ? [others[0]] : [payerId];
+            } else if (splitMode === 'split' || splitMode === 'separate') {
+              if (selectedIds.length === 0) selectedIds = trip.members.map((m) => m.id);
+            }
+            syncModeUi();
+          });
+        });
+
+        el.querySelectorAll('[data-split-member]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const mid = btn.dataset.splitMember;
+            if (selectedIds.includes(mid)) {
+              selectedIds = selectedIds.filter((x) => x !== mid);
+            } else {
+              selectedIds = [...selectedIds, mid];
+            }
+            syncModeUi();
+          });
+        });
+
+        customCheck.addEventListener('change', () => {
+          isCustomSplit = customCheck.checked;
+          refreshCustomSplitInputs();
+          updatePreview();
+        });
+
+        const delBtn = el.querySelector('#btn-del-expense');
+        if (delBtn && existing) {
+          delBtn.addEventListener('click', () => {
+            if (!confirm('確定要刪除這筆記帳紀錄嗎？')) return;
+            trip.expenses = trip.expenses.filter((x) => x.id !== existing.id);
+            saveState();
+            showToast('已刪除記帳紀錄');
+            const cancelBtn = el.querySelector('#modal-cancel');
+            if (cancelBtn) cancelBtn.click();
+            render();
+          });
+        }
+
+        syncModeUi();
+        if (!isEdit && currency !== 'TWD') {
+          loadLiveRate(currency);
+        }
+      },
+      onConfirm(el) {
+        const effRate = currency === 'TWD'
+          ? 1
+          : (() => {
+              const m = parseNumberClean(el.querySelector('#f-exp-rate-manual').value);
+              return Number.isFinite(m) && m > 0 ? m : rate;
+            })();
+        const note = el.querySelector('#f-exp-note').value.trim();
+        const dateTime = el.querySelector('#f-exp-dt').value || formatNowLocalDateTime();
+        const stopTitle = el.querySelector('#f-exp-stop').value || '';
+
+        if (selectedIds.length === 0) {
+          showToast('請至少選擇一位成員');
+          return false;
+        }
+
+        // 各付各的（新增時依所選成員各自建立一筆屬於該成員的支出）
+        if (splitMode === 'separate' && !isEdit) {
+          const created = [];
+          if (isCustomSplit) {
+            for (const mid of selectedIds) {
+              const mAmt = parseNumberClean(customAmounts[mid]);
+              if (!Number.isFinite(mAmt) || mAmt <= 0) {
+                showToast(`請填寫「${getMemberName(trip, mid)}」的正確金額`);
+                return false;
+              }
+              const twd = round2(mAmt * effRate);
+              created.push({
+                id: uid(),
+                dateTime,
+                note,
+                payerId: mid,
+                amount: mAmt,
+                currency,
+                rate: effRate,
+                twdAmount: twd,
+                splitMode: 'separate',
+                isCustomSplit: false,
+                splits: [{ memberId: mid, twdAmount: twd }],
+                stopTitle,
+                source: '手動',
+              });
+            }
+          } else {
+            const perAmt = parseNumberClean(el.querySelector('#f-exp-amt').value);
+            if (!Number.isFinite(perAmt) || perAmt <= 0) {
+              showToast('請輸入每人金額');
+              return false;
+            }
+            const perTwd = round2(perAmt * effRate);
+            selectedIds.forEach((mid) => {
+              created.push({
+                id: uid(),
+                dateTime,
+                note,
+                payerId: mid,
+                amount: perAmt,
+                currency,
+                rate: effRate,
+                twdAmount: perTwd,
+                splitMode: 'separate',
+                isCustomSplit: false,
+                splits: [{ memberId: mid, twdAmount: perTwd }],
+                stopTitle,
+                source: '手動',
+              });
+            });
+          }
+          trip.expenses.push(...created);
+          saveState();
+          showToast(`已新增 ${created.length} 筆「各付各的」記帳紀錄`);
+          render();
+          return true;
+        }
+
+        // 一起分攤 / 幫人代付 / 編輯單筆
+        let amount = parseNumberClean(el.querySelector('#f-exp-amt').value);
+        let splits = [];
+        if (isCustomSplit) {
+          const customVals = [];
+          let sumOrig = 0;
+          for (const mid of selectedIds) {
+            const v = parseNumberClean(customAmounts[mid]);
+            if (!Number.isFinite(v) || v < 0) {
+              showToast(`請輸入「${getMemberName(trip, mid)}」的自訂金額`);
+              return false;
+            }
+            customVals.push({ memberId: mid, orig: v });
+            sumOrig += v;
+          }
+          if (sumOrig <= 0) {
+            showToast('自訂金額合計必須大於 0');
+            return false;
+          }
+          if (!Number.isFinite(amount) || amount <= 0) {
+            amount = round2(sumOrig);
+          } else if (Math.abs(amount - sumOrig) > 0.05) {
+            showToast(`自訂金額合計（${round2(sumOrig)}）與總金額（${amount}）不一致`);
+            return false;
+          }
+          const totalTwd = round2(amount * effRate);
+          let accTwd = 0;
+          splits = customVals.map((cv, idx) => {
+            const t = idx === customVals.length - 1 ? round2(totalTwd - accTwd) : round2(cv.orig * effRate);
+            accTwd = round2(accTwd + t);
+            return { memberId: cv.memberId, twdAmount: t };
+          }).filter((s) => s.twdAmount > 0);
+        } else {
+          if (!Number.isFinite(amount) || amount <= 0) {
+            showToast('請輸入正確的消費金額');
+            return false;
+          }
+          const totalTwd = round2(amount * effRate);
+          splits = distributeEqualTwd(totalTwd, selectedIds);
+        }
+
+        const totalTwd = round2(amount * effRate);
+        const record = {
+          id: existing ? existing.id : uid(),
+          dateTime,
+          note,
+          payerId,
+          amount,
+          currency,
+          rate: effRate,
+          twdAmount: totalTwd,
+          splitMode,
+          isCustomSplit,
+          splits,
+          stopTitle,
+          source: existing ? (existing.source || '手動') : '手動',
+        };
+
+        if (isEdit) {
+          const idx = trip.expenses.findIndex((x) => x.id === existing.id);
+          if (idx >= 0) trip.expenses[idx] = record;
+          showToast('已更新記帳紀錄');
+        } else {
+          trip.expenses.push(record);
+          showToast('已加入記帳紀錄');
         }
         saveState();
         render();
@@ -6648,6 +8234,7 @@ Strict style rules:
         }
         try { localStorage.removeItem(GEOCACHE_KEY); } catch (_) {}
         try { localStorage.removeItem(WEATHER_CACHE_KEY); } catch (_) {}
+        try { localStorage.removeItem(FX_CACHE_KEY); } catch (_) {}
         try {
           sessionStorage.removeItem('transittrip_working_text_model');
           sessionStorage.removeItem('transittrip_skip_image_models');
@@ -6763,6 +8350,9 @@ Strict style rules:
         isPinned: Boolean(t.isPinned),
         transports: Array.isArray(t.transports) ? t.transports : [],
         stays: Array.isArray(t.stays) ? t.stays : [],
+        members: Array.isArray(t.members) ? t.members : [],
+        expenses: Array.isArray(t.expenses) ? t.expenses : [],
+        settlements: Array.isArray(t.settlements) ? t.settlements : [],
         weatherReport: t.weatherReport || null,
         days: getSortedDays(t).map((d) => ({
           dayIndex: d.dayIndex,
@@ -6897,6 +8487,9 @@ Strict style rules:
             createdAt: new Date().toISOString(),
             transports: Array.isArray(t.transports) ? t.transports.map((tr) => ({ ...tr, id: tr.id || uid() })) : [],
             stays: Array.isArray(t.stays) ? t.stays.map((st) => ({ ...st, id: st.id || uid() })) : [],
+            ...(Array.isArray(t.members) && t.members.length ? { members: t.members.map((m) => ({ ...m, id: m.id || uid() })) } : {}),
+            ...(Array.isArray(t.expenses) && t.expenses.length ? { expenses: t.expenses.map((e) => ({ ...e, id: e.id || uid() })) } : {}),
+            ...(Array.isArray(t.settlements) && t.settlements.length ? { settlements: t.settlements.map((s) => ({ ...s, id: s.id || uid() })) } : {}),
             ...(t.weatherReport && t.weatherReport.weather ? { weatherReport: t.weatherReport } : {}),
             days,
           };
