@@ -12,8 +12,8 @@
   const FX_CACHE_KEY = 'transittrip_fx_cache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.23';
-  const APP_BUILD_TIME = '2026/12/29 22:55';
+  const APP_VERSION = 'v1.24';
+  const APP_BUILD_TIME = '2026/12/30 22:20';
 
   const CURRENCIES = [
     { code: 'TWD', name: '台幣', fallbackRate: 1 },
@@ -1587,11 +1587,159 @@ Strict style rules:
 
   // ─── 1. 首頁 (HomeView) ───
   function renderHome(root) {
-    const ongoing = [...state.trips]
-      .sort((a, b) => a.startDate.localeCompare(b.startDate))
-      .find((t) => getTripStatus(t) === 'ongoing');
+    const ongoingTrips = [...state.trips]
+      .filter((t) => getTripStatus(t) === 'ongoing')
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const upcomingTrips = [...state.trips]
+      .filter((t) => getTripStatus(t) === 'upcoming')
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const featured = ongoingTrips[0] || upcomingTrips[0] || null;
+    const featuredStatus = featured ? getTripStatus(featured) : null;
 
     const showTip = !isStandalonePWA() && !state.dismissedPwaTip;
+
+    let featuredHtml = '';
+    if (featured) {
+      const days = getSortedDays(featured);
+      const totalDays = Math.max(1, days.length);
+      const totalStops = getTripTotalStops(featured);
+      const curDayIdx = getTripCurrentDayIndex(featured);
+      const todayYmd = toYMD(new Date());
+      const daysUntil = featuredStatus === 'upcoming' ? Math.max(1, diffDaysYMD(todayYmd, featured.startDate)) : 0;
+      const statusText = featuredStatus === 'ongoing'
+        ? `進行中 · 第 ${curDayIdx + 1} / ${totalDays} 天`
+        : (daysUntil === 1 ? '即將出發 · 明天出發' : `即將出發 · 倒數 ${daysUntil} 天`);
+      const subPlace = [featured.city, featured.country].filter(Boolean).join(' · ');
+      const transportCount = (Array.isArray(featured.transports) ? featured.transports.length : 0) + getTimelineTransportStops(featured).length;
+      const stayCount = (Array.isArray(featured.stays) ? featured.stays.length : 0) + getTimelineStayStops(featured).length;
+      const expenseCount = Array.isArray(featured.expenses) ? featured.expenses.length : 0;
+      const expenseTotalTwd = expenseCount > 0 ? round2(featured.expenses.reduce((s, e) => s + (Number(e.twdAmount) || 0), 0)) : 0;
+      const memberCount = Array.isArray(featured.members) && featured.members.length > 0 ? featured.members.length : 1;
+      const pct = Math.max(0, Math.min(100, getTripProgressRatio(featured) * 100));
+
+      const outlineDaysHtml = days.map((day) => {
+        const stops = getSortedStops(day, featured);
+        const isToday = featuredStatus === 'ongoing' && day.dayIndex === curDayIdx;
+        const previewTitles = stops.slice(0, 4).map((s) => String(s.title || '未命名地點').trim());
+        const routeText = stops.length === 0
+          ? '尚未安排景點'
+          : `${previewTitles.join(' → ')}${stops.length > 4 ? ` …等 ${stops.length} 站` : ''}`;
+        return `
+          <button type="button" class="home-outline-day" data-home-day="${day.dayIndex}">
+            <span class="home-outline-badge" style="background:${dayColor(day.dayIndex)};">D${day.dayIndex + 1}</span>
+            <div class="home-outline-body">
+              <div class="home-outline-day-meta">
+                <span>${escapeHtml(formatWeekday(day.date))}</span>
+                ${isToday ? '<span class="home-today-tag">今天</span>' : ''}
+                <span>· ${stops.length} 站</span>
+              </div>
+              <div class="home-outline-route ${stops.length === 0 ? 'empty' : ''}">${escapeHtml(routeText)}</div>
+            </div>
+            ${iconHtml('chevronRight', 'chevron')}
+          </button>
+        `;
+      }).join('');
+
+      featuredHtml = `
+        <section class="ongoing-block">
+          ${featured.coverImage ? `
+            <div class="trip-cover-banner">
+              <img src="${featured.coverImage}" alt="${escapeHtml(featured.title)} 封面" />
+            </div>
+          ` : ''}
+
+          <div class="home-status-row">
+            <span class="home-status-pill ${featuredStatus}">
+              <span class="home-status-dot" aria-hidden="true"></span>
+              <span>${escapeHtml(statusText)}</span>
+            </span>
+            <span class="caption">${formatTodayLong()}</span>
+          </div>
+
+          <div class="home-head-main">
+            <div class="home-head-text">
+              <h1 class="ongoing-title">${escapeHtml(featured.title)}</h1>
+              ${subPlace ? `<div class="subhead">${escapeHtml(subPlace)}</div>` : ''}
+            </div>
+            <div class="trip-flag-box">
+              <div class="trip-flag-inner">${getCountryFlagHtml(featured.country || featured.city)}</div>
+            </div>
+          </div>
+
+          <div class="home-meta-grid">
+            <div class="home-meta-cell">
+              <div class="home-meta-label">旅程日期</div>
+              <div class="home-meta-value">${formatMD(featured.startDate)}–${formatMD(featured.endDate)}</div>
+              <div class="home-meta-sub">共 ${totalDays} 天</div>
+            </div>
+            <div class="home-meta-cell">
+              <div class="home-meta-label">景點與成員</div>
+              <div class="home-meta-value">${totalStops} 個景點站</div>
+              <div class="home-meta-sub">${memberCount > 1 ? `${memberCount} 位旅伴` : '個人行程'}</div>
+            </div>
+            <div class="home-meta-cell">
+              <div class="home-meta-label">交通與住宿</div>
+              <div class="home-meta-value">${transportCount} 交通 · ${stayCount} 住宿</div>
+              <div class="home-meta-sub">${stayCount > 0 ? '已整理住宿地點' : '可於行程頁補充'}</div>
+            </div>
+            <div class="home-meta-cell">
+              <div class="home-meta-label">行程花費</div>
+              <div class="home-meta-value">${expenseCount > 0 ? `TWD ${formatMoney(expenseTotalTwd)}` : '尚未記帳'}</div>
+              <div class="home-meta-sub">${expenseCount > 0 ? `共 ${expenseCount} 筆紀錄` : '點下方快速記帳'}</div>
+            </div>
+          </div>
+
+          ${featuredStatus === 'ongoing' ? `
+            <div class="progress-block" style="margin-top:2px;">
+              <div class="progress-city">${escapeHtml(featured.city || featured.title)}</div>
+              <div class="transit-progress">
+                <div class="transit-progress-track"></div>
+                <div class="transit-progress-fill" style="width:${pct}%;"></div>
+                <div class="transit-progress-dot" style="left:${pct}%;"></div>
+              </div>
+              <div class="caption">D1–${totalDays}</div>
+            </div>
+          ` : ''}
+
+          <div class="divider" style="margin: 2px 0;"></div>
+
+          <button type="button" class="primary-btn" id="home-open-featured">查看完整行程</button>
+
+          <div class="home-quick-actions">
+            <button type="button" class="home-quick-btn" id="home-quick-timeline">
+              ${iconHtml('sunrise')}
+              <span>${featuredStatus === 'ongoing' ? '今日行程' : '第 1 天'}</span>
+            </button>
+            <button type="button" class="home-quick-btn" id="home-quick-sysmap">
+              ${iconHtml('systemMap')}
+              <span>系統圖</span>
+            </button>
+            <button type="button" class="home-quick-btn" id="home-quick-ledger">
+              ${iconHtml('wallet')}
+              <span>記帳</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="home-outline-card">
+          <div class="home-outline-head">
+            <div class="home-outline-title">行程大綱</div>
+            <div class="caption">${totalDays} 天 · ${totalStops} 站</div>
+          </div>
+          <div class="home-outline-list">
+            ${outlineDaysHtml}
+          </div>
+        </section>
+      `;
+    } else {
+      featuredHtml = `
+        <section class="empty-card">
+          <h2 class="empty-card-title">目前沒有進行中或即將出發的行程</h2>
+          <div class="subhead">前往「行程」分頁規劃下一趟旅程。</div>
+          <button type="button" class="primary-btn" id="home-go-trips" style="margin-top:6px;">前往我的行程</button>
+        </section>
+      `;
+    }
 
     root.innerHTML = `
       <div class="page-pad">
@@ -1603,26 +1751,7 @@ Strict style rules:
           </div>
         </header>
 
-        ${ongoing ? `
-          <section class="ongoing-block">
-            ${ongoing.coverImage ? `
-              <div class="trip-cover-banner">
-                <img src="${ongoing.coverImage}" alt="${escapeHtml(ongoing.title)} 封面" />
-              </div>
-            ` : ''}
-            <div class="caption">進行中的行程</div>
-            <h1 class="ongoing-title">${escapeHtml(ongoing.title)}</h1>
-            <div class="subhead">${formatTodayLong()}</div>
-            <div class="divider" style="margin: 6px 0;"></div>
-            <button type="button" class="primary-btn" id="home-open-ongoing">查看行程</button>
-          </section>
-        ` : `
-          <section class="empty-card">
-            <h2 class="empty-card-title">目前沒有進行中的行程</h2>
-            <div class="subhead">前往「行程」分頁規劃下一趟旅程。</div>
-            <button type="button" class="primary-btn" id="home-go-trips" style="margin-top:6px;">前往我的行程</button>
-          </section>
-        `}
+        ${featuredHtml}
 
         ${showTip ? `
           <aside class="pwa-tip" id="pwa-tip-box">
@@ -1633,9 +1762,33 @@ Strict style rules:
       </div>
     `;
 
-    const openBtn = document.getElementById('home-open-ongoing');
-    if (openBtn && ongoing) {
-      openBtn.addEventListener('click', () => pushView({ view: 'overview', tripId: ongoing.id }));
+    if (featured) {
+      const openBtn = document.getElementById('home-open-featured');
+      if (openBtn) {
+        openBtn.addEventListener('click', () => pushView({ view: 'overview', tripId: featured.id }));
+      }
+      const quickTl = document.getElementById('home-quick-timeline');
+      if (quickTl) {
+        quickTl.addEventListener('click', () => {
+          const targetDay = featuredStatus === 'ongoing' ? getTripCurrentDayIndex(featured) : 0;
+          pushView({ view: 'timeline', tripId: featured.id, dayIndex: targetDay, isEditing: false });
+        });
+      }
+      const quickSys = document.getElementById('home-quick-sysmap');
+      if (quickSys) {
+        quickSys.addEventListener('click', () => pushView({ view: 'systemMap', tripId: featured.id }));
+      }
+      const quickLedger = document.getElementById('home-quick-ledger');
+      if (quickLedger) {
+        quickLedger.addEventListener('click', () => {
+          pushView({ view: 'ledger', tripId: featured.id, ledgerTab: 'expenses', filterMemberId: 'all', filterPaidOnly: false });
+        });
+      }
+      root.querySelectorAll('[data-home-day]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pushView({ view: 'timeline', tripId: featured.id, dayIndex: Number(btn.dataset.homeDay) || 0, isEditing: false });
+        });
+      });
     }
     const goTrips = document.getElementById('home-go-trips');
     if (goTrips) {
@@ -3556,7 +3709,7 @@ Strict style rules:
     });
     if (stats.transfers.length > 0) {
       lines.push('');
-      lines.push(['最少轉帳建議：付款人', '收款人', '金額(TWD)'].map(csvEscape).join(','));
+      lines.push(['轉帳結算：付款人', '收款人', '金額(TWD)'].map(csvEscape).join(','));
       stats.transfers.forEach((t) => {
         lines.push([t.from.name, t.to.name, String(round2(t.twdAmount))].map(csvEscape).join(','));
       });
@@ -3788,10 +3941,15 @@ Strict style rules:
     const activeTab = sub.ledgerTab || 'expenses'; // 'expenses' | 'settle' | 'report' | 'members'
     const filterMemberId = sub.filterMemberId || 'all';
     const filterPaidOnly = Boolean(sub.filterPaidOnly);
+    if (!(sub.selectedExpenseIds instanceof Set)) {
+      sub.selectedExpenseIds = new Set();
+    }
+    const isSelectingExp = Boolean(sub.isSelectingExpenses);
     const stats = computeTripLedgerStats(trip);
     const me = getMeMember(trip);
 
     let bodyHtml = '';
+    let visibleExpenseIds = [];
 
     if (activeTab === 'expenses') {
       const selectedMember = filterMemberId !== 'all' ? trip.members.find((m) => m.id === filterMemberId) : null;
@@ -3806,6 +3964,18 @@ Strict style rules:
           return e.payerId === selectedMember.id || inSplit;
         })
         .sort((a, b) => (b.dateTime || '').localeCompare(a.dateTime || ''));
+
+      visibleExpenseIds = visibleExpenses.map((e) => e.id);
+      const visibleIdSet = new Set(visibleExpenseIds);
+      [...sub.selectedExpenseIds].forEach((id) => {
+        if (!visibleIdSet.has(id)) sub.selectedExpenseIds.delete(id);
+      });
+      if (visibleExpenses.length === 0 && sub.isSelectingExpenses) {
+        sub.isSelectingExpenses = false;
+      }
+      const selectingActive = Boolean(sub.isSelectingExpenses) && visibleExpenses.length > 0;
+      const selectedCount = sub.selectedExpenseIds.size;
+      const allSelected = visibleExpenses.length > 0 && selectedCount === visibleExpenses.length;
 
       // 依日期分組（新到舊）
       const groups = [];
@@ -3861,7 +4031,24 @@ Strict style rules:
               ${filterPaidOnly ? '只看他付的 ✓' : '包含分攤與付款'}
             </button>
           ` : ''}
+          ${visibleExpenses.length > 0 ? `
+            <button type="button" class="pill-action-btn ${selectingActive ? 'primary' : ''}" id="btn-ledger-toggle-select">
+              ${selectingActive ? '完成' : `${iconHtml('trash')}<span>多選刪除</span>`}
+            </button>
+          ` : ''}
         </div>
+
+        ${selectingActive ? `
+          <div class="ledger-select-bar">
+            <div class="ledger-select-left">
+              <button type="button" class="pill-action-btn" id="btn-ledger-select-all">${allSelected ? '取消全選' : '全選'}</button>
+              <span class="ledger-select-count">已選 ${selectedCount} 筆</span>
+            </div>
+            <button type="button" class="pill-action-btn danger" id="btn-ledger-del-selected" ${selectedCount === 0 ? 'disabled' : ''}>
+              ${iconHtml('trash')}<span>刪除${selectedCount > 0 ? ` (${selectedCount})` : ''}</span>
+            </button>
+          </div>
+        ` : ''}
 
         ${groups.length === 0 ? `
           <div class="info-card" style="text-align:center;">
@@ -3876,6 +4063,7 @@ Strict style rules:
               <span>小計 TWD ${formatMoney(g.subtotal)}</span>
             </div>
             ${g.items.map((e) => {
+              const checked = sub.selectedExpenseIds.has(e.id);
               const payerName = getMemberName(trip, e.payerId);
               const hhmm = String(e.dateTime || '').slice(11, 16) || '';
               const splits = Array.isArray(e.splits) && e.splits.length ? e.splits : [{ memberId: e.payerId, twdAmount: e.twdAmount }];
@@ -3883,8 +4071,9 @@ Strict style rules:
               let badgeCls = '';
               let badgeText = e.payerId === me.id ? '我付' : `${payerName}付`;
               if (splits.length === 1 && splits[0].memberId === e.payerId) {
-                splitDesc = '個人支出';
-                if (e.payerId === me.id) badgeCls = 'mine';
+                splitDesc = '各付各的';
+                badgeCls = 'separate';
+                badgeText = '各付';
               } else if (!splits.some((s) => s.memberId === e.payerId)) {
                 const who = splits.map((s) => getMemberName(trip, s.memberId)).join('、');
                 splitDesc = `幫 ${who} 代付`;
@@ -3895,7 +4084,8 @@ Strict style rules:
                 if (e.payerId === me.id) badgeCls = 'mine';
               }
               return `
-                <button type="button" class="expense-card" data-edit-exp="${e.id}">
+                <button type="button" class="expense-card ${selectingActive && checked ? 'selected' : ''}" data-edit-exp="${e.id}">
+                  ${selectingActive ? iconHtml(checked ? 'checkCircle' : 'circle', 'expense-check') : ''}
                   <div class="expense-left">
                     <div class="expense-note">${escapeHtml(e.note || '未填寫備註')}</div>
                     <div class="expense-meta">
@@ -3944,7 +4134,7 @@ Strict style rules:
         </section>
 
         <section class="info-card">
-          <div style="font-size:15px;font-weight:700;margin-bottom:10px;">最少轉帳建議</div>
+          <div style="font-size:15px;font-weight:700;margin-bottom:10px;">轉帳結算</div>
           ${stats.transfers.length === 0 ? `
             <div style="text-align:center;padding:12px 6px;">
               <div style="font-size:15px;font-weight:700;color:var(--text);">帳目已全部結清</div>
@@ -4014,8 +4204,6 @@ Strict style rules:
           <div style="font-size:15px;font-weight:700;">匯出報表（CSV）</div>
           <div class="report-btn-grid">
             <button type="button" class="pill-action-btn primary" id="btn-exp-csv-full">${iconHtml('upload')}<span>匯出記帳 CSV</span></button>
-            <button type="button" class="pill-action-btn" id="btn-exp-csv-twd">${iconHtml('upload')}<span>記帳 CSV（只有 TWD）</span></button>
-            <button type="button" class="pill-action-btn" id="btn-exp-csv-settle">${iconHtml('upload')}<span>匯出結算 CSV</span></button>
           </div>
           <div class="ledger-filter-bar">
             <label class="check-toggle-row" style="margin-right:6px;">
@@ -4150,6 +4338,10 @@ Strict style rules:
     root.querySelectorAll('[data-ledger-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sub.ledgerTab = btn.dataset.ledgerTab;
+        if (sub.ledgerTab !== 'expenses') {
+          sub.isSelectingExpenses = false;
+          sub.selectedExpenseIds.clear();
+        }
         render();
       });
     });
@@ -4170,11 +4362,51 @@ Strict style rules:
           render();
         });
       }
+      const toggleSelectBtn = document.getElementById('btn-ledger-toggle-select');
+      if (toggleSelectBtn) {
+        toggleSelectBtn.addEventListener('click', () => {
+          sub.isSelectingExpenses = !sub.isSelectingExpenses;
+          sub.selectedExpenseIds.clear();
+          render();
+        });
+      }
+      const selectAllBtn = document.getElementById('btn-ledger-select-all');
+      if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', () => {
+          if (sub.selectedExpenseIds.size === visibleExpenseIds.length) {
+            sub.selectedExpenseIds.clear();
+          } else {
+            visibleExpenseIds.forEach((id) => sub.selectedExpenseIds.add(id));
+          }
+          render();
+        });
+      }
+      const delSelBtn = document.getElementById('btn-ledger-del-selected');
+      if (delSelBtn) {
+        delSelBtn.addEventListener('click', () => {
+          const count = sub.selectedExpenseIds.size;
+          if (count === 0) return;
+          if (!confirm(`確定要刪除選取的 ${count} 筆記帳紀錄嗎？`)) return;
+          trip.expenses = trip.expenses.filter((x) => !sub.selectedExpenseIds.has(x.id));
+          saveState();
+          sub.selectedExpenseIds.clear();
+          sub.isSelectingExpenses = false;
+          showToast(`已刪除 ${count} 筆記帳紀錄`);
+          render();
+        });
+      }
       const emptyBtn = document.getElementById('btn-add-exp-empty');
       if (emptyBtn) emptyBtn.addEventListener('click', () => openExpenseModal(trip, null));
       root.querySelectorAll('[data-edit-exp]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const item = trip.expenses.find((x) => x.id === btn.dataset.editExp);
+          const id = btn.dataset.editExp;
+          if (sub.isSelectingExpenses) {
+            if (sub.selectedExpenseIds.has(id)) sub.selectedExpenseIds.delete(id);
+            else sub.selectedExpenseIds.add(id);
+            render();
+            return;
+          }
+          const item = trip.expenses.find((x) => x.id === id);
           if (item) openExpenseModal(trip, item);
         });
       });
@@ -4260,16 +4492,6 @@ Strict style rules:
         const csv = buildExpensesCsv(trip, { twdOnly: false, onlyMe: Boolean(sub.reportOnlyMe), payerFilter: sub.reportPayer || 'all' });
         downloadCsvFile(`${safeTitle}_記帳報表_${stamp}.csv`, csv);
         showToast('已匯出記帳 CSV 報表');
-      });
-      document.getElementById('btn-exp-csv-twd').addEventListener('click', () => {
-        const csv = buildExpensesCsv(trip, { twdOnly: true, onlyMe: Boolean(sub.reportOnlyMe), payerFilter: sub.reportPayer || 'all' });
-        downloadCsvFile(`${safeTitle}_記帳報表_TWD_${stamp}.csv`, csv);
-        showToast('已匯出 TWD 精簡版 CSV');
-      });
-      document.getElementById('btn-exp-csv-settle').addEventListener('click', () => {
-        const csv = buildSettlementCsv(trip);
-        downloadCsvFile(`${safeTitle}_結算報表_${stamp}.csv`, csv);
-        showToast('已匯出結算 CSV 報表');
       });
 
       const csvInput = document.getElementById('ledger-csv-file-input');
@@ -4373,6 +4595,14 @@ Strict style rules:
     }
   }
 
+  function deriveExpenseSplitMode(exp) {
+    if (!exp) return 'split';
+    const sps = Array.isArray(exp.splits) ? exp.splits : [];
+    if (sps.length === 1 && sps[0].memberId === exp.payerId) return 'separate';
+    if (sps.length > 0 && !sps.some((s) => s.memberId === exp.payerId)) return 'behalf';
+    return 'split';
+  }
+
   function openExpenseModal(trip, existing) {
     ensureTripLedger(trip);
     const isEdit = Boolean(existing);
@@ -4382,7 +4612,7 @@ Strict style rules:
     let currency = existing ? (existing.currency || 'TWD') : defaultCurrencyForTrip(trip);
     let rate = existing ? (Number(existing.rate) || 1) : (currency === 'TWD' ? 1 : getFallbackFxRate(currency));
     let rateTag = existing ? '已儲存' : (currency === 'TWD' ? '基準幣' : '查詢中...');
-    let splitMode = existing ? (existing.splitMode || 'split') : 'split'; // 'split' | 'behalf' | 'separate'
+    let splitMode = existing ? deriveExpenseSplitMode(existing) : 'split'; // 'split' | 'behalf' | 'separate'
     let payerId = existing ? existing.payerId : me.id;
     let selectedIds = existing && Array.isArray(existing.splits) && existing.splits.length > 0
       ? existing.splits.map((s) => s.memberId)
@@ -4430,7 +4660,7 @@ Strict style rules:
           <div class="segmented" id="f-exp-mode-seg">
             <button type="button" class="seg-btn ${splitMode === 'split' ? 'active' : ''}" data-exp-mode="split">一起分攤</button>
             <button type="button" class="seg-btn ${splitMode === 'behalf' ? 'active' : ''}" data-exp-mode="behalf">幫人代付</button>
-            <button type="button" class="seg-btn ${splitMode === 'separate' ? 'active' : ''}" data-exp-mode="separate" ${isEdit ? 'disabled title="編輯單筆時不支援拆成多筆"' : ''}>各付各的</button>
+            <button type="button" class="seg-btn ${splitMode === 'separate' ? 'active' : ''}" data-exp-mode="separate">各付各的</button>
           </div>
         </div>
 
@@ -4450,6 +4680,7 @@ Strict style rules:
               </button>
             `).join('')}
           </div>
+          <div class="caption" id="f-exp-mode-hint" hidden></div>
           <label class="check-toggle-row" style="margin-top:8px;">
             <input type="checkbox" id="f-exp-custom-split" ${isCustomSplit ? 'checked' : ''} />
             <span id="f-exp-custom-label">每個人金額不一樣（自訂）</span>
@@ -4494,6 +4725,7 @@ Strict style rules:
         const payerGroup = el.querySelector('#f-exp-payer-group');
         const payerEl = el.querySelector('#f-exp-payer');
         const memLabel = el.querySelector('#f-exp-members-label');
+        const modeHint = el.querySelector('#f-exp-mode-hint');
         const customCheck = el.querySelector('#f-exp-custom-split');
         const customLabel = el.querySelector('#f-exp-custom-label');
         const customBox = el.querySelector('#f-exp-custom-box');
@@ -4514,6 +4746,21 @@ Strict style rules:
             twdPreview.textContent = `每人 ≈ TWD ${formatMoney(twd)}（共 ${selectedIds.length} 筆，合計 TWD ${formatMoney(round2(twd * selectedIds.length))}）`;
           } else {
             twdPreview.textContent = `換算金額：TWD ${formatMoney(twd)}`;
+          }
+
+          if (modeHint) {
+            if (splitMode === 'separate' && selectedIds.length > 1) {
+              modeHint.hidden = false;
+              modeHint.textContent = !isCustomSplit && Number.isFinite(a) && a > 0
+                ? `將依所選 ${selectedIds.length} 位成員各自建立 1 筆支出（合計 ${currency} ${formatOrigAmount(round2(a * selectedIds.length), currency)}）`
+                : `將依所選 ${selectedIds.length} 位成員各自建立 1 筆支出`;
+            } else if (splitMode === 'separate' && selectedIds.length === 1) {
+              modeHint.hidden = false;
+              modeHint.textContent = `僅記錄「${getMemberName(trip, selectedIds[0])}」的個人自付支出（不計入互相欠款）`;
+            } else {
+              modeHint.hidden = true;
+              modeHint.textContent = '';
+            }
           }
         };
 
@@ -4571,7 +4818,9 @@ Strict style rules:
             memLabel.textContent = '幫誰代付（可單選或多選）';
             customLabel.textContent = '每個人代付金額不一樣（自訂）';
           } else {
-            memLabel.textContent = '哪些成員各付各的（將自動建立各自支出）';
+            memLabel.textContent = selectedIds.length > 1
+              ? '哪些成員各付各的（將自動建立各自支出）'
+              : '誰的各自支出（各付各的）';
             customLabel.textContent = '每個人自己付的金額不一樣';
           }
           el.querySelectorAll('[data-split-member]').forEach((b) => {
@@ -4620,13 +4869,17 @@ Strict style rules:
 
         el.querySelectorAll('[data-exp-mode]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            if (btn.disabled) return;
+            const prevMode = splitMode;
             splitMode = btn.dataset.expMode;
             if (splitMode === 'behalf' && trip.members.length > 1) {
               const others = trip.members.filter((m) => m.id !== payerId).map((m) => m.id);
               selectedIds = others.length > 0 ? [others[0]] : [payerId];
-            } else if (splitMode === 'split' || splitMode === 'separate') {
-              if (selectedIds.length === 0) selectedIds = trip.members.map((m) => m.id);
+            } else if (splitMode === 'split') {
+              if (selectedIds.length === 0 || (prevMode === 'separate' && selectedIds.length <= 1 && trip.members.length > 1)) {
+                selectedIds = trip.members.map((m) => m.id);
+              }
+            } else if (splitMode === 'separate') {
+              if (selectedIds.length === 0) selectedIds = [payerId];
             }
             syncModeUi();
           });
@@ -4684,9 +4937,10 @@ Strict style rules:
           return false;
         }
 
-        // 各付各的（新增時依所選成員各自建立一筆屬於該成員的支出）
-        if (splitMode === 'separate' && !isEdit) {
+        // 各付各的（新增或編輯皆支援：單人更新原筆，多人依所選成員各自建立支出）
+        if (splitMode === 'separate') {
           const created = [];
+          const srcLabel = existing ? (existing.source || '手動') : '手動';
           if (isCustomSplit) {
             for (const mid of selectedIds) {
               const mAmt = parseNumberClean(customAmounts[mid]);
@@ -4696,7 +4950,7 @@ Strict style rules:
               }
               const twd = round2(mAmt * effRate);
               created.push({
-                id: uid(),
+                id: isEdit && selectedIds.length === 1 ? existing.id : uid(),
                 dateTime,
                 note,
                 payerId: mid,
@@ -4708,19 +4962,19 @@ Strict style rules:
                 isCustomSplit: false,
                 splits: [{ memberId: mid, twdAmount: twd }],
                 stopTitle,
-                source: '手動',
+                source: srcLabel,
               });
             }
           } else {
             const perAmt = parseNumberClean(el.querySelector('#f-exp-amt').value);
             if (!Number.isFinite(perAmt) || perAmt <= 0) {
-              showToast('請輸入每人金額');
+              showToast(selectedIds.length > 1 ? '請輸入每人金額' : '請輸入正確的消費金額');
               return false;
             }
             const perTwd = round2(perAmt * effRate);
             selectedIds.forEach((mid) => {
               created.push({
-                id: uid(),
+                id: isEdit && selectedIds.length === 1 ? existing.id : uid(),
                 dateTime,
                 note,
                 payerId: mid,
@@ -4732,18 +4986,26 @@ Strict style rules:
                 isCustomSplit: false,
                 splits: [{ memberId: mid, twdAmount: perTwd }],
                 stopTitle,
-                source: '手動',
+                source: srcLabel,
               });
             });
           }
-          trip.expenses.push(...created);
+
+          if (isEdit) {
+            const idx = trip.expenses.findIndex((x) => x.id === existing.id);
+            if (idx >= 0) trip.expenses.splice(idx, 1, ...created);
+            else trip.expenses.push(...created);
+            showToast(created.length > 1 ? `已更新為 ${created.length} 筆「各付各的」記帳紀錄` : '已更新記帳紀錄');
+          } else {
+            trip.expenses.push(...created);
+            showToast(created.length > 1 ? `已新增 ${created.length} 筆「各付各的」記帳紀錄` : '已加入記帳紀錄');
+          }
           saveState();
-          showToast(`已新增 ${created.length} 筆「各付各的」記帳紀錄`);
           render();
           return true;
         }
 
-        // 一起分攤 / 幫人代付 / 編輯單筆
+        // 一起分攤 / 幫人代付
         let amount = parseNumberClean(el.querySelector('#f-exp-amt').value);
         let splits = [];
         if (isCustomSplit) {
@@ -4785,6 +5047,13 @@ Strict style rules:
         }
 
         const totalTwd = round2(amount * effRate);
+        const finalSplitMode =
+          splits.length === 1 && splits[0].memberId === payerId
+            ? 'separate'
+            : !splits.some((s) => s.memberId === payerId)
+              ? 'behalf'
+              : 'split';
+
         const record = {
           id: existing ? existing.id : uid(),
           dateTime,
@@ -4794,8 +5063,8 @@ Strict style rules:
           currency,
           rate: effRate,
           twdAmount: totalTwd,
-          splitMode,
-          isCustomSplit,
+          splitMode: finalSplitMode,
+          isCustomSplit: splits.length > 1 ? isCustomSplit : false,
           splits,
           stopTitle,
           source: existing ? (existing.source || '手動') : '手動',
