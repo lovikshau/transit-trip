@@ -4130,12 +4130,128 @@ button:disabled {
   gap: 5px;
 }
 
+.expense-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.expense-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+
+.expense-cat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .expense-note {
   font-size: 15px;
   font-weight: 650;
   color: var(--text);
   line-height: 1.35;
   word-break: break-word;
+}
+
+.expense-subnote {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.ledger-cat-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.ledger-cat-filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ledger-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ledger-cat-chip.active {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  border-color: var(--btn-bg);
+}
+
+.report-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-cat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.report-cat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.report-cat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.report-cat-val {
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.report-cat-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.report-cat-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
 }
 
 .expense-meta {
@@ -4453,7 +4569,7 @@ button:disabled {
   width: 100%;
   border-collapse: collapse;
   font-size: 12.5px;
-  min-width: 480px;
+  min-width: 640px;
 }
 
 .report-table th,

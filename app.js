@@ -12,8 +12,8 @@
   const FX_CACHE_KEY = 'transittrip_fx_cache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.24';
-  const APP_BUILD_TIME = '2026/12/30 22:20';
+  const APP_VERSION = 'v1.25';
+  const APP_BUILD_TIME = '2026/12/31 22:10';
 
   const CURRENCIES = [
     { code: 'TWD', name: '台幣', fallbackRate: 1 },
@@ -145,6 +145,17 @@
     { key: '其他', icon: 'ellipsis' },
   ];
 
+  const EXPENSE_CATEGORIES = [
+    { key: '飲食', icon: 'forkKnife', color: '#C88F7C' },
+    { key: '交通', icon: 'tram', color: '#829EAF' },
+    { key: '購物', icon: 'bag', color: '#C98298' },
+    { key: '住宿', icon: 'bed', color: '#9789BB' },
+    { key: '票券', icon: 'ticket', color: '#7FA797' },
+    { key: '團費', icon: 'users', color: '#B49A7D' },
+    { key: '伴手禮', icon: 'sparkles', color: '#D0A272' },
+    { key: '其他', icon: 'ellipsis', color: '#8E8880' },
+  ];
+
   const APPEARANCES = [
     { key: 'system', label: '跟隨系統' },
     { key: 'light', label: '淺色' },
@@ -204,6 +215,7 @@
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="16.5" cy="10" r="2.2"/><path d="M15 15c2.2.3 4.5 1.8 4.5 4.5"/></svg>',
     waves: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 13c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/></svg>',
     tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 .8z"/><circle cx="7.5" cy="8.5" r="1.4" fill="currentColor"/></svg>',
+    ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5z"/><path d="M13 5v14" stroke-dasharray="2.5 2.5"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--surface)"/><circle cx="15" cy="17" r="2.2" fill="var(--surface)"/></svg>',
     chevronsUpDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>',
@@ -3647,6 +3659,32 @@ Strict style rules:
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function getExpenseCategoryMeta(catKey) {
+    const clean = String(catKey || '').trim();
+    if (!clean) return null;
+    const found = EXPENSE_CATEGORIES.find((c) => c.key === clean);
+    if (found) return found;
+    return { key: clean, icon: 'tag', color: '#8E8880' };
+  }
+
+  function getExpenseDisplayTitle(exp) {
+    if (!exp) return '未填寫標題';
+    const t = String(exp.title || '').trim();
+    if (t) return t;
+    const n = String(exp.note || '').trim();
+    if (n) return n;
+    const c = String(exp.category || '').trim();
+    if (c) return c;
+    return '未填寫標題';
+  }
+
+  function getExpenseDisplaySubnote(exp) {
+    if (!exp) return '';
+    const t = String(exp.title || '').trim();
+    const n = String(exp.note || '').trim();
+    return t && n ? n : '';
+  }
+
   function getFilteredReportExpenses(trip, { onlyMe = false, payerFilter = 'all' } = {}) {
     const me = getMeMember(trip);
     return [...(trip.expenses || [])]
@@ -3664,10 +3702,12 @@ Strict style rules:
   function buildExpensesCsv(trip, { twdOnly = false, onlyMe = false, payerFilter = 'all' } = {}) {
     const rows = getFilteredReportExpenses(trip, { onlyMe, payerFilter });
     if (twdOnly) {
-      const header = ['日期時間', '備註', '付款人', '換算金額(TWD)', '分攤對象與金額', '綁定行程'].map(csvEscape).join(',');
+      const header = ['日期時間', '標題', '類別', '備註', '付款人', '換算金額(TWD)', '分攤對象與金額', '綁定行程'].map(csvEscape).join(',');
       const lines = rows.map((e) => [
         formatCsvDateTime(e.dateTime),
-        e.note || '',
+        getExpenseDisplayTitle(e) === '未填寫標題' ? '' : getExpenseDisplayTitle(e),
+        e.category || '',
+        getExpenseDisplaySubnote(e),
         getMemberName(trip, e.payerId),
         String(round2(e.twdAmount)),
         formatSplitsText(trip, e),
@@ -3675,10 +3715,12 @@ Strict style rules:
       ].map(csvEscape).join(','));
       return [header, ...lines].join('\r\n');
     }
-    const header = ['日期時間', '備註', '付款人', '金額', '幣別', '匯率', '換算金額(TWD)', '分攤對象與金額', '綁定行程', '來源'].map(csvEscape).join(',');
+    const header = ['日期時間', '標題', '類別', '備註', '付款人', '金額', '幣別', '匯率', '換算金額(TWD)', '分攤對象與金額', '綁定行程', '來源'].map(csvEscape).join(',');
     const lines = rows.map((e) => [
       formatCsvDateTime(e.dateTime),
-      e.note || '',
+      e.title !== undefined ? (e.title || '') : (e.note || ''),
+      e.category || '',
+      e.title !== undefined ? (e.note || '') : '',
       getMemberName(trip, e.payerId),
       String(Number(e.amount) || 0),
       e.currency || 'TWD',
@@ -3788,7 +3830,9 @@ Strict style rules:
     const headers = rows[0].map((h) => h.trim().toLowerCase());
     const findCol = (keys) => headers.findIndex((h) => keys.some((k) => h.includes(k)));
     const cDate = findCol(['日期時間', '日期', '時間', 'date']);
-    const cNote = findCol(['備註', '品項', '項目', 'note', 'desc', 'title']);
+    const cTitle = findCol(['標題', '品項', '項目', 'title', 'item']);
+    const cCategory = findCol(['類別', '分類', 'category']);
+    const cNote = findCol(['備註', '說明', 'note', 'desc']);
     const cPayer = findCol(['付款人', '誰付', 'payer']);
     const cAmt = findCol(['金額', 'amount']);
     const cCur = findCol(['幣別', '貨幣', 'currency']);
@@ -3883,10 +3927,18 @@ Strict style rules:
       }
       const isCustomSplit = finalSplits.length > 1 && finalSplits.some((s) => Math.abs(s.twdAmount - twdAmount / finalSplits.length) > 0.05);
 
+      const rawTitle = cTitle >= 0 ? String(cols[cTitle] || '').trim() : '';
+      const rawNote = cNote >= 0 ? String(cols[cNote] || '').trim() : '';
+      const rawCategory = cCategory >= 0 ? String(cols[cCategory] || '').trim() : '';
+      const finalTitle = cTitle >= 0 ? rawTitle : rawNote;
+      const finalNote = cTitle >= 0 ? rawNote : '';
+
       parsedExpenses.push({
         id: uid(),
         dateTime: parseCsvDateTime(cDate >= 0 ? cols[cDate] : '', trip),
-        note: cNote >= 0 ? String(cols[cNote] || '').trim() : '',
+        title: finalTitle,
+        category: rawCategory,
+        note: finalNote,
         payerId: payer.id,
         amount,
         currency: cur,
@@ -3941,6 +3993,7 @@ Strict style rules:
     const activeTab = sub.ledgerTab || 'expenses'; // 'expenses' | 'settle' | 'report' | 'members'
     const filterMemberId = sub.filterMemberId || 'all';
     const filterPaidOnly = Boolean(sub.filterPaidOnly);
+    let filterCategory = sub.filterCategory || 'all';
     if (!(sub.selectedExpenseIds instanceof Set)) {
       sub.selectedExpenseIds = new Set();
     }
@@ -3956,7 +4009,7 @@ Strict style rules:
       const meStat = stats.byId.get(me.id) || { paidTwd: 0, shareTwd: 0 };
       const selStat = selectedMember ? (stats.byId.get(selectedMember.id) || { paidTwd: 0, shareTwd: 0 }) : null;
 
-      const visibleExpenses = [...trip.expenses]
+      const memberFiltered = [...trip.expenses]
         .filter((e) => {
           if (!selectedMember) return true;
           if (filterPaidOnly) return e.payerId === selectedMember.id;
@@ -3964,6 +4017,31 @@ Strict style rules:
           return e.payerId === selectedMember.id || inSplit;
         })
         .sort((a, b) => (b.dateTime || '').localeCompare(a.dateTime || ''));
+
+      const usedCategories = [];
+      const seenCats = new Set();
+      memberFiltered.forEach((e) => {
+        const c = String(e.category || '').trim();
+        if (c && !seenCats.has(c)) {
+          seenCats.add(c);
+          usedCategories.push(c);
+        }
+      });
+      usedCategories.sort((a, b) => {
+        const ia = EXPENSE_CATEGORIES.findIndex((x) => x.key === a);
+        const ib = EXPENSE_CATEGORIES.findIndex((x) => x.key === b);
+        const ra = ia >= 0 ? ia : 999;
+        const rb = ib >= 0 ? ib : 999;
+        return ra - rb || a.localeCompare(b);
+      });
+      if (filterCategory !== 'all' && !seenCats.has(filterCategory)) {
+        filterCategory = 'all';
+        sub.filterCategory = 'all';
+      }
+
+      const visibleExpenses = filterCategory === 'all'
+        ? memberFiltered
+        : memberFiltered.filter((e) => String(e.category || '').trim() === filterCategory);
 
       visibleExpenseIds = visibleExpenses.map((e) => e.id);
       const visibleIdSet = new Set(visibleExpenseIds);
@@ -4038,6 +4116,21 @@ Strict style rules:
           ` : ''}
         </div>
 
+        ${usedCategories.length > 0 ? `
+          <div class="ledger-cat-filter-row" role="group" aria-label="篩選類別">
+            <button type="button" class="ledger-cat-chip ${filterCategory === 'all' ? 'active' : ''}" data-filter-cat="all">全部類別</button>
+            ${usedCategories.map((cat) => {
+              const meta = getExpenseCategoryMeta(cat);
+              return `
+                <button type="button" class="ledger-cat-chip ${filterCategory === cat ? 'active' : ''}" data-filter-cat="${escapeHtml(cat)}">
+                  <span class="expense-cat-dot" style="background:${meta.color};"></span>
+                  <span>${escapeHtml(cat)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+
         ${selectingActive ? `
           <div class="ledger-select-bar">
             <div class="ledger-select-left">
@@ -4066,6 +4159,9 @@ Strict style rules:
               const checked = sub.selectedExpenseIds.has(e.id);
               const payerName = getMemberName(trip, e.payerId);
               const hhmm = String(e.dateTime || '').slice(11, 16) || '';
+              const catMeta = getExpenseCategoryMeta(e.category);
+              const displayTitle = getExpenseDisplayTitle(e);
+              const displaySubnote = getExpenseDisplaySubnote(e);
               const splits = Array.isArray(e.splits) && e.splits.length ? e.splits : [{ memberId: e.payerId, twdAmount: e.twdAmount }];
               let splitDesc = '';
               let badgeCls = '';
@@ -4087,7 +4183,11 @@ Strict style rules:
                 <button type="button" class="expense-card ${selectingActive && checked ? 'selected' : ''}" data-edit-exp="${e.id}">
                   ${selectingActive ? iconHtml(checked ? 'checkCircle' : 'circle', 'expense-check') : ''}
                   <div class="expense-left">
-                    <div class="expense-note">${escapeHtml(e.note || '未填寫備註')}</div>
+                    <div class="expense-title-row">
+                      ${catMeta ? `<span class="expense-cat-pill"><span class="expense-cat-dot" style="background:${catMeta.color};"></span><span>${escapeHtml(catMeta.key)}</span></span>` : ''}
+                      <span class="expense-note">${escapeHtml(displayTitle)}</span>
+                    </div>
+                    ${displaySubnote ? `<div class="expense-subnote">${escapeHtml(displaySubnote)}</div>` : ''}
                     <div class="expense-meta">
                       ${hhmm ? `<span>${escapeHtml(hhmm)}</span><span>·</span>` : ''}
                       <span>${escapeHtml(payerName)}付</span>
@@ -4199,6 +4299,16 @@ Strict style rules:
       const reportRows = getFilteredReportExpenses(trip, { onlyMe: rOnlyMe, payerFilter: rPayer });
       const reportTotal = round2(reportRows.reduce((s, e) => s + round2(e.twdAmount), 0));
 
+      const catTotalsMap = new Map();
+      reportRows.forEach((e) => {
+        const key = String(e.category || '').trim() || '未分類';
+        const cur = catTotalsMap.get(key) || { key, total: 0, count: 0 };
+        cur.total = round2(cur.total + round2(e.twdAmount));
+        cur.count += 1;
+        catTotalsMap.set(key, cur);
+      });
+      const catTotals = [...catTotalsMap.values()].sort((a, b) => b.total - a.total);
+
       bodyHtml = `
         <section class="info-card" style="display:flex;flex-direction:column;gap:12px;">
           <div style="font-size:15px;font-weight:700;">匯出報表（CSV）</div>
@@ -4220,7 +4330,7 @@ Strict style rules:
         <section class="info-card" style="display:flex;flex-direction:column;gap:10px;">
           <div style="font-size:15px;font-weight:700;">匯入 CSV 記帳紀錄</div>
           <div class="caption" style="line-height:1.5;">
-            相容標準 10 欄記帳報表 CSV（日期時間、備註、付款人、金額、幣別、匯率、換算金額(TWD)、分攤對象與金額、綁定行程、來源），會自動建立成員並填入所有明細。
+            支援本 App 匯出的 12 欄記帳報表 CSV（含標題、類別、備註）並相容舊版 10 欄 CSV，會自動建立成員並填入所有明細。
           </div>
           <div class="report-btn-grid">
             <button type="button" class="pill-action-btn primary" id="btn-imp-csv-append">${iconHtml('download')}<span>匯入 CSV（加入現有）</span></button>
@@ -4238,6 +4348,34 @@ Strict style rules:
           <div class="caption">產生時間：${formatDateTimeNow()}</div>
         </section>
 
+        ${catTotals.length > 0 ? `
+          <section class="info-card">
+            <div style="font-size:15px;font-weight:700;margin-bottom:10px;">各類別支出統計</div>
+            <div class="report-cat-list">
+              ${catTotals.map((ct) => {
+                const meta = getExpenseCategoryMeta(ct.key === '未分類' ? '' : ct.key);
+                const color = meta ? meta.color : '#8E8880';
+                const pct = reportTotal > 0 ? Math.max(2, Math.round((ct.total / reportTotal) * 100)) : 0;
+                return `
+                  <div class="report-cat-row">
+                    <div class="report-cat-top">
+                      <span class="report-cat-name">
+                        <span class="expense-cat-dot" style="background:${color};"></span>
+                        <span>${escapeHtml(ct.key)}</span>
+                        <span class="caption">${ct.count} 筆 · ${reportTotal > 0 ? Math.round((ct.total / reportTotal) * 100) : 0}%</span>
+                      </span>
+                      <span class="report-cat-val">TWD ${formatMoney(ct.total)}</span>
+                    </div>
+                    <div class="report-cat-bar-track">
+                      <div class="report-cat-bar-fill" style="width:${pct}%;background:${color};"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        ` : ''}
+
         <section class="info-card">
           <div style="font-size:15px;font-weight:700;margin-bottom:8px;">成員清單（${trip.members.length} 人）</div>
           <div class="member-chips-row">
@@ -4253,6 +4391,8 @@ Strict style rules:
                 <thead>
                   <tr>
                     <th>日期時間</th>
+                    <th>類別</th>
+                    <th>標題</th>
                     <th>備註</th>
                     <th>付款人</th>
                     <th class="num">原幣金額</th>
@@ -4264,7 +4404,9 @@ Strict style rules:
                   ${reportRows.map((e) => `
                     <tr>
                       <td style="white-space:nowrap;">${escapeHtml(formatCsvDateTime(e.dateTime))}</td>
-                      <td>${escapeHtml(e.note || '')}</td>
+                      <td style="white-space:nowrap;">${escapeHtml(e.category || '')}</td>
+                      <td>${escapeHtml(getExpenseDisplayTitle(e) === '未填寫標題' ? '' : getExpenseDisplayTitle(e))}</td>
+                      <td>${escapeHtml(getExpenseDisplaySubnote(e))}</td>
                       <td style="white-space:nowrap;">${escapeHtml(getMemberName(trip, e.payerId))}</td>
                       <td class="num">${escapeHtml(e.currency)} ${formatOrigAmount(e.amount, e.currency)}</td>
                       <td class="num">${formatMoney(e.twdAmount)}</td>
@@ -4362,6 +4504,12 @@ Strict style rules:
           render();
         });
       }
+      root.querySelectorAll('[data-filter-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sub.filterCategory = btn.dataset.filterCat;
+          render();
+        });
+      });
       const toggleSelectBtn = document.getElementById('btn-ledger-toggle-select');
       if (toggleSelectBtn) {
         toggleSelectBtn.addEventListener('click', () => {
@@ -4609,6 +4757,18 @@ Strict style rules:
     const me = getMeMember(trip);
     const allStops = getTripAllStopTitles(trip);
 
+    const isLegacyNoTitle = Boolean(existing && existing.title === undefined);
+    const initTitle = existing
+      ? (isLegacyNoTitle ? String(existing.note || '') : String(existing.title || ''))
+      : '';
+    const initNote = existing
+      ? (isLegacyNoTitle ? '' : String(existing.note || ''))
+      : '';
+    let category = existing ? String(existing.category || '') : '其他';
+    const catOptions = EXPENSE_CATEGORIES.some((c) => c.key === category) || !category
+      ? EXPENSE_CATEGORIES
+      : [...EXPENSE_CATEGORIES, { key: category, icon: 'tag', color: '#8E8880' }];
+
     let currency = existing ? (existing.currency || 'TWD') : defaultCurrencyForTrip(trip);
     let rate = existing ? (Number(existing.rate) || 1) : (currency === 'TWD' ? 1 : getFallbackFxRate(currency));
     let rateTag = existing ? '已儲存' : (currency === 'TWD' ? '基準幣' : '查詢中...');
@@ -4633,6 +4793,23 @@ Strict style rules:
       title: isEdit ? '編輯記帳' : '記一筆',
       confirmText: isEdit ? '儲存' : '加入',
       bodyHtml: `
+        <div class="form-group">
+          <label class="form-label" for="f-exp-title">標題</label>
+          <input class="form-input" id="f-exp-title" placeholder="例：便利商店早餐、黑5 和牛燒肉、星宇機票" value="${escapeHtml(initTitle)}" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">類別</label>
+          <div class="cat-grid" id="f-exp-cat-grid">
+            ${catOptions.map((c) => `
+              <button type="button" class="cat-option ${c.key === category ? 'active' : ''}" data-exp-cat="${escapeHtml(c.key)}">
+                ${iconHtml(c.icon)}
+                <span>${escapeHtml(c.key)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
         <div class="form-row-2">
           <div class="form-group">
             <label class="form-label" for="f-exp-amt">金額</label>
@@ -4689,8 +4866,8 @@ Strict style rules:
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="f-exp-note">備註（買了什麼）</label>
-          <input class="form-input" id="f-exp-note" placeholder="例：便利商店早餐、黑5 和牛燒肉" value="${escapeHtml(existing ? existing.note || '' : '')}" />
+          <label class="form-label" for="f-exp-note">備註（選填）</label>
+          <input class="form-input" id="f-exp-note" placeholder="例：刷卡別、同行補充說明或收據備註" value="${escapeHtml(initNote)}" />
         </div>
 
         <div class="form-row-2">
@@ -4729,6 +4906,15 @@ Strict style rules:
         const customCheck = el.querySelector('#f-exp-custom-split');
         const customLabel = el.querySelector('#f-exp-custom-label');
         const customBox = el.querySelector('#f-exp-custom-box');
+
+        el.querySelectorAll('[data-exp-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            category = btn.dataset.expCat;
+            el.querySelectorAll('[data-exp-cat]').forEach((b) => {
+              b.classList.toggle('active', b.dataset.expCat === category);
+            });
+          });
+        });
 
         const getEffectiveRate = () => {
           if (currency === 'TWD') return 1;
@@ -4928,6 +5114,7 @@ Strict style rules:
               const m = parseNumberClean(el.querySelector('#f-exp-rate-manual').value);
               return Number.isFinite(m) && m > 0 ? m : rate;
             })();
+        const title = el.querySelector('#f-exp-title').value.trim();
         const note = el.querySelector('#f-exp-note').value.trim();
         const dateTime = el.querySelector('#f-exp-dt').value || formatNowLocalDateTime();
         const stopTitle = el.querySelector('#f-exp-stop').value || '';
@@ -4952,6 +5139,8 @@ Strict style rules:
               created.push({
                 id: isEdit && selectedIds.length === 1 ? existing.id : uid(),
                 dateTime,
+                title,
+                category,
                 note,
                 payerId: mid,
                 amount: mAmt,
@@ -4976,6 +5165,8 @@ Strict style rules:
               created.push({
                 id: isEdit && selectedIds.length === 1 ? existing.id : uid(),
                 dateTime,
+                title,
+                category,
                 note,
                 payerId: mid,
                 amount: perAmt,
@@ -5057,6 +5248,8 @@ Strict style rules:
         const record = {
           id: existing ? existing.id : uid(),
           dateTime,
+          title,
+          category,
           note,
           payerId,
           amount,
