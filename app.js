@@ -12,8 +12,8 @@
   const FX_CACHE_KEY = 'transittrip_fx_cache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.25';
-  const APP_BUILD_TIME = '2026/12/31 22:10';
+  const APP_VERSION = 'v1.26';
+  const APP_BUILD_TIME = '2026/12/31 22:20';
 
   const CURRENCIES = [
     { code: 'TWD', name: '台幣', fallbackRate: 1 },
@@ -156,6 +156,30 @@
     { key: '其他', icon: 'ellipsis', color: '#8E8880' },
   ];
 
+  const TODO_TAGS = [
+    { key: '證件簽證', color: '#829EAF' },
+    { key: '訂票預約', color: '#9789BB' },
+    { key: '金融網卡', color: '#7FA797' },
+    { key: '行前準備', color: '#C88F7C' },
+    { key: '出發當天', color: '#C98298' },
+    { key: '其他', color: '#8E8880' },
+  ];
+
+  const DEFAULT_TRIP_TODOS = [
+    { title: '確認護照效期（需 6 個月以上）', tag: '證件簽證', starred: true, note: '建議拍照留存護照資訊頁備份' },
+    { title: '確認簽證與入境電子申報', tag: '證件簽證', starred: true, note: '如 Visit Japan Web、K-ETA、ESTA 等' },
+    { title: '確認航班時間、航廈與預辦登機', tag: '訂票預約', starred: true, note: '起飛前 24–48 小時可先線上報到選位' },
+    { title: '確認住宿訂房憑證與入住時間', tag: '訂票預約', starred: false, note: '記下飯店地址、電話與 Check-in 規定' },
+    { title: '購買旅遊平安險與不便險', tag: '行前準備', starred: true, note: '確認醫療給付與班機延誤理賠條件' },
+    { title: '準備國外上網（eSIM／SIM 卡／漫遊）', tag: '金融網卡', starred: false, note: '出發前先設定好 eSIM 或確認取卡地點' },
+    { title: '兌換外幣現鈔與確認海外刷卡', tag: '金融網卡', starred: false, note: '確認信用卡免海外手續費或已開通國外交易' },
+    { title: '預訂交通票券、景點門票與餐廳', tag: '訂票預約', starred: false, note: '熱門樂園、新幹線、餐廳建議提早預約' },
+    { title: '安排往返機場交通或機場接送', tag: '行前準備', starred: false, note: '預留提早 2.5–3 小時抵達機場' },
+    { title: '打包行李並確認手提／託運限重', tag: '行前準備', starred: false, note: '行動電源與鋰電池務必放隨身手提行李' },
+    { title: '下載離線地圖、翻譯與當地交通 App', tag: '行前準備', starred: false, note: '先下載目的地離線區域以防網路不穩' },
+    { title: '出門前檢查門窗、電源與垃圾清理', tag: '出發當天', starred: false, note: '確認護照、錢包、手機充電器已帶齊' },
+  ];
+
   const APPEARANCES = [
     { key: 'system', label: '跟隨系統' },
     { key: 'light', label: '淺色' },
@@ -216,6 +240,10 @@
     waves: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 13c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 18c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/></svg>',
     tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V4h9l8.6 8.6a2 2 0 0 1 0 .8z"/><circle cx="7.5" cy="8.5" r="1.4" fill="currentColor"/></svg>',
     ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2.5 2.5 0 0 0 0-5z"/><path d="M13 5v14" stroke-dasharray="2.5 2.5"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 3.5z"/></svg>',
+    starFill: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 3.5z"/></svg>',
+    grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6.5" r="1.6"/><circle cx="15" cy="6.5" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="17.5" r="1.6"/><circle cx="15" cy="17.5" r="1.6"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
     sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--surface)"/><circle cx="15" cy="17" r="2.2" fill="var(--surface)"/></svg>',
     chevronsUpDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4.5 4.5L19 7"/></svg>',
@@ -1557,6 +1585,8 @@ Strict style rules:
       renderTripStay(root, sub);
     } else if (sub.view === 'ledger') {
       renderTripLedger(root, sub);
+    } else if (sub.view === 'todo') {
+      renderTripTodo(root, sub);
     } else if (sub.view === 'packingDetail') {
       renderPackingDetail(root, sub);
     }
@@ -2264,6 +2294,12 @@ Strict style rules:
     const stayCount = (Array.isArray(trip.stays) ? trip.stays.length : 0) + getTimelineStayStops(trip).length;
     const expenseCount = Array.isArray(trip.expenses) ? trip.expenses.length : 0;
     const expenseTotalTwd = expenseCount > 0 ? round2(trip.expenses.reduce((s, e) => s + (Number(e.twdAmount) || 0), 0)) : 0;
+    const todoList = Array.isArray(trip.todos) ? trip.todos : null;
+    const todoTotal = todoList ? todoList.length : (trip.todosInitialized ? 0 : DEFAULT_TRIP_TODOS.length);
+    const todoDone = todoList ? todoList.filter((t) => t.done).length : 0;
+    const todoSubText = todoTotal === 0
+      ? '尚未建立待辦事項'
+      : (todoDone === todoTotal ? `全部 ${todoTotal} 項已完成 ✓` : `已完成 ${todoDone} / ${todoTotal} 項`);
 
     root.innerHTML = `
       <div>
@@ -2358,6 +2394,15 @@ Strict style rules:
               </div>
               ${iconHtml('chevronRight', 'chevron')}
             </button>
+
+            <button type="button" class="overview-link" id="go-todo">
+              ${iconHtml('checklist', 'overview-link-icon')}
+              <div class="overview-link-body">
+                <div class="overview-link-title">待辦事項</div>
+                <div class="overview-link-sub">${escapeHtml(todoSubText)}</div>
+              </div>
+              ${iconHtml('chevronRight', 'chevron')}
+            </button>
           </div>
 
           <div class="overview-import-card">
@@ -2403,6 +2448,9 @@ Strict style rules:
     });
     document.getElementById('go-ledger').addEventListener('click', () => {
       pushView({ view: 'ledger', tripId: trip.id, ledgerTab: 'expenses', filterMemberId: 'all', filterPaidOnly: false });
+    });
+    document.getElementById('go-todo').addEventListener('click', () => {
+      pushView({ view: 'todo', tripId: trip.id, filter: 'all', mode: 'normal', showDone: true });
     });
     document.getElementById('btn-import-trip-file').addEventListener('click', () => {
       openTripFileImportModal(trip);
@@ -5270,6 +5318,678 @@ Strict style rules:
         } else {
           trip.expenses.push(record);
           showToast('已加入記帳紀錄');
+        }
+        saveState();
+        render();
+        return true;
+      },
+    });
+  }
+
+  // ─── 3C-2. 行程待辦事項 (TripTodoView) ───
+  function ensureTripTodos(trip) {
+    if (!Array.isArray(trip.todos)) {
+      if (!trip.todosInitialized) {
+        trip.todos = DEFAULT_TRIP_TODOS.map((item) => ({
+          id: uid(),
+          title: item.title,
+          tag: item.tag || '行前準備',
+          starred: Boolean(item.starred),
+          dueDate: '',
+          note: item.note || '',
+          done: false,
+          createdAt: new Date().toISOString(),
+        }));
+        trip.todosInitialized = true;
+        saveState();
+      } else {
+        trip.todos = [];
+      }
+    } else if (!trip.todosInitialized) {
+      trip.todosInitialized = true;
+    }
+    trip.todos.forEach((t) => {
+      if (!t.id) t.id = uid();
+      if (typeof t.done !== 'boolean') t.done = Boolean(t.done);
+      if (typeof t.starred !== 'boolean') t.starred = Boolean(t.starred);
+      if (typeof t.tag !== 'string') t.tag = '';
+      if (typeof t.dueDate !== 'string') t.dueDate = '';
+      if (typeof t.note !== 'string') t.note = '';
+    });
+  }
+
+  function getTodoTagColor(tagKey) {
+    const found = TODO_TAGS.find((t) => t.key === tagKey);
+    return found ? found.color : '#8E8880';
+  }
+
+  function formatTodoDueBadge(dueYmd, isDone) {
+    if (!dueYmd) return null;
+    const today = toYMD(new Date());
+    const diff = diffDaysYMD(today, dueYmd);
+    if (isDone) return { text: formatMD(dueYmd), cls: '' };
+    if (diff < 0) return { text: `${formatMD(dueYmd)}（已逾期 ${Math.abs(diff)} 天）`, cls: 'overdue' };
+    if (diff === 0) return { text: `${formatMD(dueYmd)}（今天）`, cls: 'soon' };
+    if (diff <= 3) return { text: `${formatMD(dueYmd)}（剩 ${diff} 天）`, cls: 'soon' };
+    return { text: formatMD(dueYmd), cls: '' };
+  }
+
+  function renderTripTodo(root, sub) {
+    const trip = findTrip(sub.tripId);
+    if (!trip) {
+      popView();
+      return;
+    }
+    ensureTripTodos(trip);
+
+    const filter = sub.filter || 'all'; // 'all' | 'undone' | 'starred' | 'done'
+    let mode = sub.mode || 'normal'; // 'normal' | 'reorder' | 'select'
+    const showDone = sub.showDone !== false;
+    if (!(sub.selectedTodoIds instanceof Set)) {
+      sub.selectedTodoIds = new Set();
+    }
+
+    const totalCount = trip.todos.length;
+    const doneCount = trip.todos.filter((t) => t.done).length;
+    const undoneCount = totalCount - doneCount;
+    const starredCount = trip.todos.filter((t) => t.starred && !t.done).length;
+    const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+    const filteredTodos = trip.todos.filter((t) => {
+      if (filter === 'undone') return !t.done;
+      if (filter === 'done') return t.done;
+      if (filter === 'starred') return t.starred;
+      return true;
+    });
+
+    if (filteredTodos.length === 0 && mode !== 'normal') {
+      mode = 'normal';
+      sub.mode = 'normal';
+      sub.selectedTodoIds.clear();
+    }
+
+    const visibleIds = filteredTodos.map((t) => t.id);
+    const visibleIdSet = new Set(visibleIds);
+    [...sub.selectedTodoIds].forEach((id) => {
+      if (!visibleIdSet.has(id)) sub.selectedTodoIds.delete(id);
+    });
+
+    const selectedCount = sub.selectedTodoIds.size;
+    const allSelected = visibleIds.length > 0 && selectedCount === visibleIds.length;
+    const selectedItems = filteredTodos.filter((t) => sub.selectedTodoIds.has(t.id));
+    const allSelectedDone = selectedItems.length > 0 && selectedItems.every((t) => t.done);
+
+    const existingTitleSet = new Set(trip.todos.map((t) => String(t.title || '').trim()));
+    const missingPresetsCount = DEFAULT_TRIP_TODOS.filter((p) => !existingTitleSet.has(p.title)).length;
+
+    const renderTodoItemHtml = (item, idxInGroup, groupLen) => {
+      const isSelected = sub.selectedTodoIds.has(item.id);
+      const dueBadge = formatTodoDueBadge(item.dueDate, item.done);
+      const tagColor = item.tag ? getTodoTagColor(item.tag) : '';
+
+      if (mode === 'select') {
+        return `
+          <button type="button" class="todo-item-card ${item.done ? 'done' : ''} ${isSelected ? 'selected' : ''}" data-todo-select="${item.id}">
+            ${iconHtml(isSelected ? 'checkCircle' : 'circle', 'expense-check')}
+            <div class="todo-body-btn">
+              <div class="todo-title">${escapeHtml(item.title)}</div>
+              ${item.note ? `<div class="todo-note-preview">${escapeHtml(item.note)}</div>` : ''}
+              ${item.tag || dueBadge || item.starred ? `
+                <div class="todo-meta-row">
+                  ${item.tag ? `<span class="todo-tag-pill"><span class="expense-cat-dot" style="background:${tagColor};"></span><span>${escapeHtml(item.tag)}</span></span>` : ''}
+                  ${dueBadge ? `<span class="todo-due-chip ${dueBadge.cls}">${iconHtml('calendar')}<span>${escapeHtml(dueBadge.text)}</span></span>` : ''}
+                  ${item.starred ? `<span class="todo-tag-pill" style="color:#C9963B;">★ 重要</span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </button>
+        `;
+      }
+
+      if (mode === 'reorder') {
+        return `
+          <div class="todo-item-card ${item.done ? 'done' : ''}" data-todo-id="${item.id}">
+            <span class="todo-drag-handle" data-todo-drag="${item.id}" aria-label="拖曳排序" title="按住拖曳調整順序">${iconHtml('grip')}</span>
+            <div class="todo-body-btn">
+              <div class="todo-title">${escapeHtml(item.title)}</div>
+              ${item.tag || dueBadge ? `
+                <div class="todo-meta-row">
+                  ${item.tag ? `<span class="todo-tag-pill"><span class="expense-cat-dot" style="background:${tagColor};"></span><span>${escapeHtml(item.tag)}</span></span>` : ''}
+                  ${dueBadge ? `<span class="todo-due-chip ${dueBadge.cls}">${iconHtml('calendar')}<span>${escapeHtml(dueBadge.text)}</span></span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+            <div class="todo-reorder-controls">
+              <button type="button" class="todo-move-btn" data-todo-up="${item.id}" aria-label="上移" ${idxInGroup === 0 ? 'disabled' : ''}>${iconHtml('chevronUp')}</button>
+              <button type="button" class="todo-move-btn" data-todo-down="${item.id}" aria-label="下移" ${idxInGroup === groupLen - 1 ? 'disabled' : ''}>${iconHtml('chevronDown')}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="todo-item-card ${item.done ? 'done' : ''}" data-todo-id="${item.id}">
+          <button type="button" class="todo-check-btn ${item.done ? 'checked' : ''}" data-todo-toggle="${item.id}" aria-label="${item.done ? '標記為未完成' : '標記為已完成'}">
+            ${iconHtml(item.done ? 'checkCircle' : 'circle')}
+          </button>
+          <button type="button" class="todo-body-btn" data-todo-edit="${item.id}">
+            <div class="todo-title">${escapeHtml(item.title)}</div>
+            ${item.note ? `<div class="todo-note-preview">${escapeHtml(item.note)}</div>` : ''}
+            ${item.tag || dueBadge ? `
+              <div class="todo-meta-row">
+                ${item.tag ? `<span class="todo-tag-pill"><span class="expense-cat-dot" style="background:${tagColor};"></span><span>${escapeHtml(item.tag)}</span></span>` : ''}
+                ${dueBadge ? `<span class="todo-due-chip ${dueBadge.cls}">${iconHtml('calendar')}<span>${escapeHtml(dueBadge.text)}</span></span>` : ''}
+              </div>
+            ` : ''}
+          </button>
+          <button type="button" class="todo-star-btn ${item.starred ? 'starred' : ''}" data-todo-star="${item.id}" aria-label="${item.starred ? '取消重要標記' : '標記為重要'}">
+            ${iconHtml(item.starred ? 'starFill' : 'star')}
+          </button>
+        </div>
+      `;
+    };
+
+    let listHtml = '';
+    if (filteredTodos.length === 0) {
+      const emptyMsg =
+        filter === 'done' ? '目前還沒有已完成的待辦事項。' :
+        filter === 'undone' ? '太棒了！所有待辦事項都已完成。' :
+        filter === 'starred' ? '目前沒有標記為「重要」的待辦事項。' :
+        '目前沒有待辦事項，可從上方快速新增或點下方補齊常見行前待辦。';
+      listHtml = `
+        <div class="info-card" style="text-align:center;">
+          <div style="font-size:15px;font-weight:650;">${filter === 'undone' && totalCount > 0 ? '全部完成' : '尚無項目'}</div>
+          <div class="caption" style="margin-top:6px;">${emptyMsg}</div>
+        </div>
+      `;
+    } else if (mode === 'normal' && filter === 'all') {
+      const undoneList = filteredTodos.filter((t) => !t.done);
+      const doneList = filteredTodos.filter((t) => t.done);
+      listHtml = `
+        ${undoneList.length > 0 ? `
+          <div class="todo-list">
+            ${undoneList.map((item, idx) => renderTodoItemHtml(item, idx, undoneList.length)).join('')}
+          </div>
+        ` : `
+          <div class="info-card" style="text-align:center;padding:14px;">
+            <div style="font-size:14.5px;font-weight:650;">全部待辦事項皆已完成</div>
+            <div class="caption" style="margin-top:3px;">可以安心出發囉！</div>
+          </div>
+        `}
+        ${doneList.length > 0 ? `
+          <div class="todo-done-section">
+            <button type="button" class="todo-done-toggle" id="btn-todo-toggle-done">
+              <span>已完成（${doneList.length}）</span>
+              ${iconHtml(showDone ? 'chevronUp' : 'chevronDown')}
+            </button>
+            ${showDone ? `
+              <div class="todo-list">
+                ${doneList.map((item, idx) => renderTodoItemHtml(item, idx, doneList.length)).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+      `;
+    } else {
+      listHtml = `
+        ${mode === 'reorder' ? '<div class="caption" style="padding:0 2px;">按住左側 ⋮⋮ 把手上下拖曳，或點擊右側 ▲▼ 調整排列順序。</div>' : ''}
+        <div class="todo-list" id="todo-sortable-list">
+          ${filteredTodos.map((item, idx) => renderTodoItemHtml(item, idx, filteredTodos.length)).join('')}
+        </div>
+      `;
+    }
+
+    root.innerHTML = `
+      <div>
+        <header class="sub-nav">
+          <button type="button" class="sub-nav-back" id="nav-back">${iconHtml('chevronLeft')}<span>返回</span></button>
+          <div class="sub-nav-title">${escapeHtml(trip.title)} 待辦</div>
+          <button type="button" class="sub-nav-action" id="btn-todo-open-add">+ 新增</button>
+        </header>
+
+        <div class="trip-sub-pad">
+          <section class="todo-summary-card">
+            <div class="todo-summary-top">
+              <div class="todo-summary-title">完成進度：${doneCount} / ${totalCount} 項</div>
+              <div class="todo-summary-pct">${pct}%</div>
+            </div>
+            <div class="todo-progress-track">
+              <div class="todo-progress-fill" style="width:${pct}%;"></div>
+            </div>
+          </section>
+
+          <div class="todo-quick-add">
+            <input class="form-input" id="todo-quick-input" placeholder="快速新增待辦事項..." />
+            <button type="button" class="todo-quick-add-btn" id="btn-todo-quick-add">${iconHtml('plus')}<span>加入</span></button>
+          </div>
+
+          <div class="todo-toolbar">
+            <div class="todo-filter-pills" role="group" aria-label="待辦篩選">
+              <button type="button" class="ledger-cat-chip ${filter === 'all' ? 'active' : ''}" data-todo-filter="all">全部 (${totalCount})</button>
+              <button type="button" class="ledger-cat-chip ${filter === 'undone' ? 'active' : ''}" data-todo-filter="undone">未完成 (${undoneCount})</button>
+              <button type="button" class="ledger-cat-chip ${filter === 'starred' ? 'active' : ''}" data-todo-filter="starred">★ 重要${starredCount > 0 ? ` (${starredCount})` : ''}</button>
+              <button type="button" class="ledger-cat-chip ${filter === 'done' ? 'active' : ''}" data-todo-filter="done">已完成 (${doneCount})</button>
+            </div>
+            ${filteredTodos.length > 0 ? `
+              <div class="todo-mode-btns">
+                <button type="button" class="pill-action-btn ${mode === 'reorder' ? 'primary' : ''}" id="btn-todo-mode-reorder">
+                  ${mode === 'reorder' ? '完成排序' : `${iconHtml('chevronsUpDown')}<span>排序</span>`}
+                </button>
+                <button type="button" class="pill-action-btn ${mode === 'select' ? 'primary' : ''}" id="btn-todo-mode-select">
+                  ${mode === 'select' ? '完成' : `${iconHtml('trash')}<span>多選</span>`}
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          ${mode === 'select' ? `
+            <div class="ledger-select-bar">
+              <div class="ledger-select-left">
+                <button type="button" class="pill-action-btn" id="btn-todo-select-all">${allSelected ? '取消全選' : '全選'}</button>
+                <span class="ledger-select-count">已選 ${selectedCount} 筆</span>
+              </div>
+              <div class="todo-select-actions">
+                <button type="button" class="pill-action-btn" id="btn-todo-batch-done" ${selectedCount === 0 ? 'disabled' : ''}>
+                  ${allSelectedDone ? '取消完成' : '標記完成'}
+                </button>
+                <button type="button" class="pill-action-btn danger" id="btn-todo-batch-del" ${selectedCount === 0 ? 'disabled' : ''}>
+                  ${iconHtml('trash')}<span>刪除${selectedCount > 0 ? ` (${selectedCount})` : ''}</span>
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${listHtml}
+
+          ${mode === 'normal' ? `
+            <div class="todo-footer-actions">
+              ${doneCount > 0 ? `<button type="button" class="pill-action-btn danger" id="btn-todo-clear-done">${iconHtml('trash')}<span>清除已完成 (${doneCount})</span></button>` : ''}
+              ${missingPresetsCount > 0 ? `<button type="button" class="pill-action-btn" id="btn-todo-restore-presets">${iconHtml('plus')}<span>補齊常見行前待辦 (+${missingPresetsCount})</span></button>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+
+    document.getElementById('nav-back').addEventListener('click', popView);
+    document.getElementById('btn-todo-open-add').addEventListener('click', () => openTodoModal(trip, null));
+
+    const quickInput = document.getElementById('todo-quick-input');
+    const doQuickAdd = () => {
+      const title = quickInput.value.trim();
+      if (!title) {
+        showToast('請輸入待辦事項內容');
+        quickInput.focus();
+        return;
+      }
+      trip.todos.unshift({
+        id: uid(),
+        title,
+        tag: '行前準備',
+        starred: filter === 'starred',
+        dueDate: '',
+        note: '',
+        done: false,
+        createdAt: new Date().toISOString(),
+      });
+      if (sub.filter === 'done') sub.filter = 'all';
+      saveState();
+      showToast('已新增待辦事項');
+      render();
+    };
+    document.getElementById('btn-todo-quick-add').addEventListener('click', doQuickAdd);
+    quickInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doQuickAdd();
+    });
+
+    root.querySelectorAll('[data-todo-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sub.filter = btn.dataset.todoFilter;
+        sub.selectedTodoIds.clear();
+        render();
+      });
+    });
+
+    const reorderBtn = document.getElementById('btn-todo-mode-reorder');
+    if (reorderBtn) {
+      reorderBtn.addEventListener('click', () => {
+        sub.mode = sub.mode === 'reorder' ? 'normal' : 'reorder';
+        sub.selectedTodoIds.clear();
+        render();
+      });
+    }
+
+    const selectBtn = document.getElementById('btn-todo-mode-select');
+    if (selectBtn) {
+      selectBtn.addEventListener('click', () => {
+        sub.mode = sub.mode === 'select' ? 'normal' : 'select';
+        sub.selectedTodoIds.clear();
+        render();
+      });
+    }
+
+    const toggleDoneBtn = document.getElementById('btn-todo-toggle-done');
+    if (toggleDoneBtn) {
+      toggleDoneBtn.addEventListener('click', () => {
+        sub.showDone = !showDone;
+        render();
+      });
+    }
+
+    if (mode === 'normal') {
+      root.querySelectorAll('[data-todo-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = trip.todos.find((t) => t.id === btn.dataset.todoToggle);
+          if (!item) return;
+          item.done = !item.done;
+          saveState();
+          render();
+        });
+      });
+
+      root.querySelectorAll('[data-todo-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = trip.todos.find((t) => t.id === btn.dataset.todoEdit);
+          if (item) openTodoModal(trip, item);
+        });
+      });
+
+      root.querySelectorAll('[data-todo-star]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = trip.todos.find((t) => t.id === btn.dataset.todoStar);
+          if (!item) return;
+          item.starred = !item.starred;
+          saveState();
+          render();
+        });
+      });
+
+      const clearDoneBtn = document.getElementById('btn-todo-clear-done');
+      if (clearDoneBtn) {
+        clearDoneBtn.addEventListener('click', () => {
+          if (!confirm(`確定要清除所有已完成的 ${doneCount} 筆待辦事項嗎？`)) return;
+          trip.todos = trip.todos.filter((t) => !t.done);
+          saveState();
+          showToast(`已清除 ${doneCount} 筆已完成待辦`);
+          render();
+        });
+      }
+
+      const restoreBtn = document.getElementById('btn-todo-restore-presets');
+      if (restoreBtn) {
+        restoreBtn.addEventListener('click', () => {
+          const curTitles = new Set(trip.todos.map((t) => String(t.title || '').trim()));
+          const toAdd = DEFAULT_TRIP_TODOS.filter((p) => !curTitles.has(p.title)).map((p) => ({
+            id: uid(),
+            title: p.title,
+            tag: p.tag || '行前準備',
+            starred: Boolean(p.starred),
+            dueDate: '',
+            note: p.note || '',
+            done: false,
+            createdAt: new Date().toISOString(),
+          }));
+          if (toAdd.length === 0) return;
+          trip.todos.push(...toAdd);
+          saveState();
+          showToast(`已補齊 ${toAdd.length} 項常見行前待辦`);
+          render();
+        });
+      }
+    } else if (mode === 'select') {
+      root.querySelectorAll('[data-todo-select]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.todoSelect;
+          if (sub.selectedTodoIds.has(id)) sub.selectedTodoIds.delete(id);
+          else sub.selectedTodoIds.add(id);
+          render();
+        });
+      });
+
+      const selAllBtn = document.getElementById('btn-todo-select-all');
+      if (selAllBtn) {
+        selAllBtn.addEventListener('click', () => {
+          if (sub.selectedTodoIds.size === visibleIds.length) {
+            sub.selectedTodoIds.clear();
+          } else {
+            visibleIds.forEach((id) => sub.selectedTodoIds.add(id));
+          }
+          render();
+        });
+      }
+
+      const batchDoneBtn = document.getElementById('btn-todo-batch-done');
+      if (batchDoneBtn) {
+        batchDoneBtn.addEventListener('click', () => {
+          if (sub.selectedTodoIds.size === 0) return;
+          const nextDone = !allSelectedDone;
+          trip.todos.forEach((t) => {
+            if (sub.selectedTodoIds.has(t.id)) t.done = nextDone;
+          });
+          const cnt = sub.selectedTodoIds.size;
+          saveState();
+          sub.selectedTodoIds.clear();
+          sub.mode = 'normal';
+          showToast(nextDone ? `已將 ${cnt} 筆標記為完成` : `已將 ${cnt} 筆取消完成`);
+          render();
+        });
+      }
+
+      const batchDelBtn = document.getElementById('btn-todo-batch-del');
+      if (batchDelBtn) {
+        batchDelBtn.addEventListener('click', () => {
+          const cnt = sub.selectedTodoIds.size;
+          if (cnt === 0) return;
+          if (!confirm(`確定要刪除選取的 ${cnt} 筆待辦事項嗎？`)) return;
+          trip.todos = trip.todos.filter((t) => !sub.selectedTodoIds.has(t.id));
+          saveState();
+          sub.selectedTodoIds.clear();
+          sub.mode = 'normal';
+          showToast(`已刪除 ${cnt} 筆待辦事項`);
+          render();
+        });
+      }
+    } else if (mode === 'reorder') {
+      const moveVisibleTodo = (todoId, delta) => {
+        const visIdx = visibleIds.indexOf(todoId);
+        const targetVisIdx = visIdx + delta;
+        if (visIdx < 0 || targetVisIdx < 0 || targetVisIdx >= visibleIds.length) return;
+        const targetId = visibleIds[targetVisIdx];
+        const aIdx = trip.todos.findIndex((t) => t.id === todoId);
+        const bIdx = trip.todos.findIndex((t) => t.id === targetId);
+        if (aIdx < 0 || bIdx < 0) return;
+        const [moved] = trip.todos.splice(aIdx, 1);
+        const insertAt = trip.todos.findIndex((t) => t.id === targetId);
+        trip.todos.splice(delta > 0 ? insertAt + 1 : insertAt, 0, moved);
+        saveState();
+        render();
+      };
+
+      root.querySelectorAll('[data-todo-up]').forEach((btn) => {
+        btn.addEventListener('click', () => moveVisibleTodo(btn.dataset.todoUp, -1));
+      });
+      root.querySelectorAll('[data-todo-down]').forEach((btn) => {
+        btn.addEventListener('click', () => moveVisibleTodo(btn.dataset.todoDown, 1));
+      });
+
+      // 觸控與滑鼠拖曳排序（Pointer Events，iOS Safari 穩定可用）
+      const listEl = document.getElementById('todo-sortable-list');
+      if (listEl) {
+        listEl.querySelectorAll('[data-todo-drag]').forEach((handle) => {
+          handle.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const dragId = handle.dataset.todoDrag;
+            const dragCard = handle.closest('.todo-item-card');
+            if (!dragCard) return;
+            dragCard.classList.add('dragging');
+            let targetId = dragId;
+            let insertAfter = false;
+
+            const cards = [...listEl.querySelectorAll('.todo-item-card[data-todo-id]')];
+            const onMove = (ev) => {
+              const y = ev.clientY;
+              cards.forEach((c) => c.classList.remove('drag-over'));
+              for (const card of cards) {
+                const rect = card.getBoundingClientRect();
+                if (y >= rect.top && y <= rect.bottom) {
+                  targetId = card.dataset.todoId;
+                  insertAfter = y > rect.top + rect.height / 2;
+                  if (targetId !== dragId) card.classList.add('drag-over');
+                  break;
+                }
+              }
+            };
+            const finishDrag = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', finishDrag);
+              window.removeEventListener('pointercancel', finishDrag);
+              dragCard.classList.remove('dragging');
+              cards.forEach((c) => c.classList.remove('drag-over'));
+              if (targetId && targetId !== dragId) {
+                const fromIdx = trip.todos.findIndex((t) => t.id === dragId);
+                if (fromIdx >= 0) {
+                  const [moved] = trip.todos.splice(fromIdx, 1);
+                  const toIdx = trip.todos.findIndex((t) => t.id === targetId);
+                  if (toIdx >= 0) {
+                    trip.todos.splice(insertAfter ? toIdx + 1 : toIdx, 0, moved);
+                  } else {
+                    trip.todos.push(moved);
+                  }
+                  saveState();
+                  render();
+                }
+              }
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', finishDrag);
+            window.addEventListener('pointercancel', finishDrag);
+          });
+        });
+      }
+    }
+  }
+
+  function openTodoModal(trip, existing) {
+    ensureTripTodos(trip);
+    const isEdit = Boolean(existing);
+    let selectedTag = existing ? (existing.tag || '') : '行前準備';
+    let starred = existing ? Boolean(existing.starred) : false;
+
+    openModal({
+      title: isEdit ? '編輯待辦事項' : '新增待辦事項',
+      confirmText: isEdit ? '儲存' : '加入',
+      bodyHtml: `
+        <div class="form-group">
+          <label class="form-label" for="f-todo-title">待辦內容</label>
+          <input class="form-input" id="f-todo-title" placeholder="例：確認護照效期、預約機場接送" value="${escapeHtml(existing ? existing.title || '' : '')}" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">分類標籤</label>
+          <div class="member-chips-row" id="f-todo-tags">
+            ${TODO_TAGS.map((t) => `
+              <button type="button" class="member-chip ${selectedTag === t.key ? 'active' : ''}" data-todo-tag="${escapeHtml(t.key)}">
+                ${escapeHtml(t.key)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="f-todo-due">預計完成日期（選填）</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input class="form-input" type="date" id="f-todo-due" value="${escapeHtml(existing ? existing.dueDate || '' : '')}" style="flex:1;" />
+            <button type="button" class="pill-action-btn" id="btn-todo-clear-due" ${existing && existing.dueDate ? '' : 'hidden'}>清除</button>
+          </div>
+        </div>
+
+        <label class="check-toggle-row">
+          <input type="checkbox" id="f-todo-starred" ${starred ? 'checked' : ''} />
+          <span>標記為重要事項（★）</span>
+        </label>
+
+        <div class="form-group">
+          <label class="form-label" for="f-todo-note">備註（選填）</label>
+          <textarea class="form-textarea" id="f-todo-note" placeholder="例：訂房代號、網站連結、注意事項...">${escapeHtml(existing ? existing.note || '' : '')}</textarea>
+        </div>
+
+        ${isEdit ? `
+          <div style="margin-top:6px;">
+            <button type="button" class="pill-action-btn danger" id="btn-del-todo" style="width:100%;">${iconHtml('trash')}<span>刪除此待辦事項</span></button>
+          </div>
+        ` : ''}
+      `,
+      onMount(el) {
+        el.querySelectorAll('[data-todo-tag]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.todoTag;
+            selectedTag = selectedTag === val ? '' : val;
+            el.querySelectorAll('[data-todo-tag]').forEach((b) => {
+              b.classList.toggle('active', b.dataset.todoTag === selectedTag);
+            });
+          });
+        });
+
+        const dueEl = el.querySelector('#f-todo-due');
+        const clearDueBtn = el.querySelector('#btn-todo-clear-due');
+        if (dueEl && clearDueBtn) {
+          dueEl.addEventListener('input', () => {
+            clearDueBtn.hidden = !dueEl.value;
+          });
+          clearDueBtn.addEventListener('click', () => {
+            dueEl.value = '';
+            clearDueBtn.hidden = true;
+          });
+        }
+
+        const starEl = el.querySelector('#f-todo-starred');
+        if (starEl) {
+          starEl.addEventListener('change', () => {
+            starred = starEl.checked;
+          });
+        }
+
+        const delBtn = el.querySelector('#btn-del-todo');
+        if (delBtn && existing) {
+          delBtn.addEventListener('click', () => {
+            if (!confirm('確定要刪除這筆待辦事項嗎？')) return;
+            trip.todos = trip.todos.filter((t) => t.id !== existing.id);
+            saveState();
+            showToast('已刪除待辦事項');
+            const cancelBtn = el.querySelector('#modal-cancel');
+            if (cancelBtn) cancelBtn.click();
+            render();
+          });
+        }
+      },
+      onConfirm(el) {
+        const title = el.querySelector('#f-todo-title').value.trim();
+        if (!title) {
+          showToast('請輸入待辦內容');
+          return false;
+        }
+        const dueDate = el.querySelector('#f-todo-due').value || '';
+        const note = el.querySelector('#f-todo-note').value.trim();
+
+        if (isEdit) {
+          existing.title = title;
+          existing.tag = selectedTag;
+          existing.dueDate = dueDate;
+          existing.starred = starred;
+          existing.note = note;
+          showToast('已更新待辦事項');
+        } else {
+          trip.todos.unshift({
+            id: uid(),
+            title,
+            tag: selectedTag,
+            dueDate,
+            starred,
+            note,
+            done: false,
+            createdAt: new Date().toISOString(),
+          });
+          showToast('已新增待辦事項');
         }
         saveState();
         render();
