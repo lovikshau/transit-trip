@@ -12,8 +12,8 @@
   const FX_CACHE_KEY = 'transittrip_fx_cache_v1';
   const GEMINI_KEY_STORAGE = 'transittrip_gemini_key_v1';
   const MAP_CONFIG_STORAGE = 'transittrip_map_config_v1';
-  const APP_VERSION = 'v1.26';
-  const APP_BUILD_TIME = '2026/12/31 22:20';
+  const APP_VERSION = 'v1.27';
+  const APP_BUILD_TIME = '2027/01/01 00:55';
 
   const CURRENCIES = [
     { code: 'TWD', name: '台幣', fallbackRate: 1 },
@@ -118,10 +118,13 @@
 
   const DEFAULT_PACKING_LOCATIONS = [
     { name: '隨身包', icon: 'pouch' },
+    { name: '後背包', icon: 'backpack' },
+    { name: '行李箱', icon: 'luggage' },
     { name: '行李袋', icon: 'bag' },
     { name: '盥洗包', icon: 'droplet' },
     { name: '化妝包', icon: 'sparkles' },
     { name: '證件/文件', icon: 'fileText' },
+    { name: '手機離線文件', icon: 'smartphone' },
     { name: '其他', icon: 'tag' },
   ];
 
@@ -252,7 +255,86 @@
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.3L3 16"/><path d="M3 21v-5h5"/></svg>',
     fileUpload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg>',
     wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a2 2 0 0 1 2 2v2"/><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M16 13.5h5v3h-5a1.5 1.5 0 0 1 0-3z"/></svg>',
+    backpack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6V4.5a3 3 0 0 1 6 0V6"/><rect x="5" y="6" width="14" height="15" rx="4"/><path d="M8.5 13h7a1.5 1.5 0 0 1 1.5 1.5V18H7v-3.5A1.5 1.5 0 0 1 8.5 13z"/><path d="M9.5 10h5"/></svg>',
+    luggage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v2"/><rect x="6" y="6" width="12" height="14" rx="2.5"/><path d="M10 10v6M14 10v6M8.5 20v1.5M15.5 20v1.5"/></svg>',
+    smartphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M9.5 7.5h5M9.5 11h5M9.5 14.5h3.5"/><circle cx="12" cy="18.2" r="0.8" fill="currentColor"/></svg>',
+    laptop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>',
+    medkit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2"/><path d="M12 10.5v6M9 13.5h6"/></svg>',
+    shoe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5V10l3.5 1.5c1.5.7 3 .2 4-1.2l1.2-1.8 2 2.5c1 1.3 2.5 2 4.3 2.2.6.1 1 .6 1 1.2v2.1a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 16.5z"/><path d="M4 15.5h16"/></svg>',
+    key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="14" r="4"/><path d="M11 11l8.5-8.5M16.5 5.5l2.5 2.5M14 8l2 2"/></svg>',
+    umbrella: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z"/><path d="M12 12v6.5a2 2 0 0 1-4 0"/></svg>',
+    gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20v-8M12 8v13.5"/><path d="M12 8H8.5a2 2 0 1 1 0-4C11 4 12 8 12 8zm0 0h3.5a2 2 0 1 0 0-4C13 4 12 8 12 8z"/></svg>',
+    box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9L12 3z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2.2H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.7-9-9.5A5 5 0 0 1 12 6.8a5 5 0 0 1 9 4.2c-1.5 4.8-9 9.5-9 9.5z"/></svg>',
+    bookmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.8L6 21V4.5z"/></svg>',
   };
+
+  const PACKING_ICON_CHOICES = [
+    'pouch', 'backpack', 'luggage', 'bag', 'smartphone', 'fileText',
+    'folder', 'droplet', 'sparkles', 'bolt', 'camera', 'laptop',
+    'medkit', 'shirt', 'shoe', 'wallet', 'umbrella', 'gift',
+    'box', 'key', 'airplane', 'waves', 'forkKnife', 'heart',
+    'badgeCheck', 'userCircle', 'bookmark', 'tag',
+  ];
+
+  function inferPackingIcon(name, isCategory = false, existingItems = []) {
+    const raw = String(name || '').trim();
+    const s = raw.toLowerCase();
+    if (!s) return isCategory ? 'tag' : 'pouch';
+
+    const rules = [
+      { re: /手機|iphone|ipad|平板|離線|電子|雲端|二維碼|qrcode|\b(phone|mobile|offline|digital|app)\b/, icon: 'smartphone' },
+      { re: /後背|背包|雙肩|書包|登山包|健行包|\b(backpack|rucksack)\b/, icon: 'backpack' },
+      { re: /行李箱|登機箱|拉桿箱|托運箱|託運箱|大箱|小箱|箱子|\b(luggage|suitcase|carry-?on)\b/, icon: 'luggage' },
+      { re: /筆電|電腦|macbook|公事包|商務|工作|\b(laptop|computer|briefcase|work)\b/, icon: 'laptop' },
+      { re: /相機|攝影|鏡頭|單眼|腳架|空拍|gopro|拍立得|\b(camera|photo|lens)\b/, icon: 'camera' },
+      { re: /藥|急救|醫|保健|維他命|隱眼|隱形眼鏡|口罩|ok繃|\b(med|first.?aid|health|pill)\b/, icon: 'medkit' },
+      { re: /鞋|拖鞋|靴|襪|\b(shoe|shoes|boot|slipper|sock)\b/, icon: 'shoe' },
+      { re: /錢包|皮夾|零錢|護照夾|卡夾|鈔票|信用卡|外幣|台幣|\b(wallet|cash|card|money)\b/, icon: 'wallet' },
+      { re: /鑰匙|鎖|掛鎖|密碼鎖|\b(key|lock)\b/, icon: 'key' },
+      { re: /傘|雨衣|雨具|防水|\b(umbrella|rain)\b/, icon: 'umbrella' },
+      { re: /3c|充電|電源|線材|轉接|行動電源|插頭|耳機|音響|吹風機|\b(cable|charger|power|tech|battery)\b/, icon: 'bolt' },
+      { re: /盥洗|清潔|沐浴|洗髮|牙刷|洗面|毛巾|水壺|保溫瓶|洗衣|\b(wash|toilet|bath|clean)\b/, icon: 'droplet' },
+      { re: /化妝|保養|彩妝|防曬|香水|飾品|首飾|美妝|面膜|\b(makeup|cosmetic|beauty|skincare)\b/, icon: 'sparkles' },
+      { re: /資料夾|夾層|收納夾|收據夾|\b(folder|binder)\b/, icon: 'folder' },
+      { re: /證件|文件|護照|簽證|機票|憑證|紙本|票券|車票|合約|\b(doc|file|passport|visa|ticket)\b/, icon: 'fileText' },
+      { re: /重要|必帶|缺一不可|必備|\b(essential|important)\b/, icon: 'badgeCheck' },
+      { re: /衣|服|外套|褲|裙|帽|圍巾|手套|內衣|睡衣|滑雪|穿搭|\b(cloth|shirt|jacket|wear)\b/, icon: 'shirt' },
+      { re: /泳|海邊|沙灘|浮潛|溫泉|泡湯|水上|\b(swim|beach|pool|spa)\b/, icon: 'waves' },
+      { re: /食物|零食|點心|餐具|便當|保冷|保溫|咖啡|茶|伴食|\b(food|snack|meal|drink)\b/, icon: 'forkKnife' },
+      { re: /伴手禮|禮物|戰利品|免稅|紀念品|代購|\b(gift|souvenir)\b/, icon: 'gift' },
+      { re: /盒|收納盒|整理盒|壓縮袋|紙箱|工具箱|收納箱|保鮮盒|\b(box|case|container|cube)\b/, icon: 'box' },
+      { re: /隨身|斜背|側背|腰包|胸包|小包|肩包|貼身包|\b(pouch|sling|crossbody)\b/, icon: 'pouch' },
+      { re: /飛機|機上|航班|登機|頭枕|眼罩|\b(flight|plane|airplane)\b/, icon: 'airplane' },
+      { re: /親子|嬰兒|寶寶|小孩|寵物|個人|貼身|\b(baby|kid|pet|heart|personal)\b/, icon: 'heart' },
+      { re: /書|筆記|文具|攻略|手冊|\b(book|note|guide)\b/, icon: 'bookmark' },
+      { re: /購物|提袋|托特|手提|帆布|旅行袋|行李袋|折疊袋|摺疊袋|環保袋|\b(tote|bag|shopping)\b/, icon: 'bag' },
+      { re: /其他|雜物|備用|\b(other|misc)\b/, icon: 'tag' },
+    ];
+
+    for (const r of rules) {
+      if (r.re.test(s)) return r.icon;
+    }
+
+    // 無直接關鍵字時，依目前清單最少使用的圖示與名稱雜湊自動挑一個，避免自訂項目全撞圖示
+    const pool = isCategory
+      ? ['tag', 'box', 'bookmark', 'gift', 'heart', 'sparkles', 'bolt', 'folder']
+      : ['box', 'folder', 'pouch', 'gift', 'bookmark', 'heart', 'wallet', 'bag'];
+    const counts = new Map(pool.map((ic) => [ic, 0]));
+    (existingItems || []).forEach((item) => {
+      if (item && counts.has(item.icon)) {
+        counts.set(item.icon, counts.get(item.icon) + 1);
+      }
+    });
+    const minCount = Math.min(...counts.values());
+    const candidates = pool.filter((ic) => counts.get(ic) === minCount);
+    let hash = 0;
+    for (let i = 0; i < raw.length; i++) {
+      hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+    }
+    return candidates[hash % candidates.length];
+  }
 
   function iconHtml(name, cls = '') {
     return `<span class="icon ${cls}" aria-hidden="true">${ICONS[name] || ICONS.ellipsis}</span>`;
@@ -1199,6 +1281,7 @@ Strict style rules:
       packingLocations: DEFAULT_PACKING_LOCATIONS.map((l) => ({ ...l })),
       defaultPackingTemplateSeeded: true,
       packingTaxonomyV2Migrated: true,
+      packingTaxonomyV3Migrated: true,
       packingLists: [
         createDefaultPackingList('預設出國行李清單'),
       ],
@@ -1243,6 +1326,49 @@ Strict style rules:
         });
       });
       target.packingTaxonomyV2Migrated = true;
+      migrated = true;
+    }
+
+    // 升級至 v1.27：補入預設存放位置（後背包、行李箱、手機離線文件）並為既有預設／自訂項目依名稱更新對應圖示
+    if (!target.packingTaxonomyV3Migrated) {
+      const locs = target.packingLocations;
+      const insertLocIfMissing = (name, icon, afterName) => {
+        const existing = locs.find((l) => l.name === name);
+        if (existing) {
+          if (!existing.icon || existing.icon === 'bag' || existing.icon === 'tag') {
+            existing.icon = icon;
+          }
+          return;
+        }
+        const afterIdx = locs.findIndex((l) => l.name === afterName);
+        if (afterIdx >= 0) {
+          locs.splice(afterIdx + 1, 0, { name, icon });
+        } else {
+          const otherIdx = locs.findIndex((l) => l.name === '其他');
+          if (otherIdx >= 0) locs.splice(otherIdx, 0, { name, icon });
+          else locs.push({ name, icon });
+        }
+      };
+
+      insertLocIfMissing('後背包', 'backpack', '隨身包');
+      insertLocIfMissing('行李箱', 'luggage', '後背包');
+      insertLocIfMissing('手機離線文件', 'smartphone', '證件/文件');
+
+      // 讓先前自訂且套用預設 generic 圖示（bag / tag）的項目也依名稱自動配上對應圖示
+      locs.forEach((loc, idx) => {
+        const isGeneric = !loc.icon || loc.icon === 'bag' || loc.icon === 'tag';
+        if (isGeneric && loc.name !== '行李袋' && loc.name !== '其他') {
+          loc.icon = inferPackingIcon(loc.name, false, locs.slice(0, idx));
+        }
+      });
+      (target.packingCategories || []).forEach((cat, idx) => {
+        const isGeneric = !cat.icon || cat.icon === 'tag';
+        if (isGeneric && cat.name !== '其他') {
+          cat.icon = inferPackingIcon(cat.name, true, target.packingCategories.slice(0, idx));
+        }
+      });
+
+      target.packingTaxonomyV3Migrated = true;
       migrated = true;
     }
 
@@ -8353,12 +8479,12 @@ Strict style rules:
   // ─── 7. 行李清單 (PackingView & 分類手風琴 PackingDetailView) ───
   function getPackingCategoryIcon(name) {
     const found = (state.packingCategories || []).find((c) => c.name === name);
-    return found ? found.icon : 'tag';
+    return found && found.icon ? found.icon : inferPackingIcon(name, true, state.packingCategories || []);
   }
 
   function getPackingLocationIcon(name) {
     const found = (state.packingLocations || []).find((l) => l.name === name);
-    return found ? found.icon : 'bag';
+    return found && found.icon ? found.icon : inferPackingIcon(name, false, state.packingLocations || []);
   }
 
   function renderPacking(root) {
@@ -8949,7 +9075,7 @@ Strict style rules:
               showToast('此名稱已存在');
               return;
             }
-            const icon = isCat ? 'tag' : 'bag';
+            const icon = inferPackingIcon(name, isCat, items);
             items.push({ name, icon });
             saveState();
             if (isCat) {
@@ -9069,6 +9195,9 @@ Strict style rules:
 
   function openPackingTaxonomyModal(initialTab = 'category') {
     let tab = initialTab === 'location' ? 'location' : 'category';
+    let manualDraftIcon = null;
+    let draftPickerOpen = false;
+    let editingIconIdx = null;
 
     openModal({
       title: '管理分類與存放位置',
@@ -9079,14 +9208,46 @@ Strict style rules:
           <button type="button" class="seg-btn ${tab === 'location' ? 'active' : ''}" data-tax-tab="location">存放位置</button>
         </div>
         <div class="ios-picker-add-row">
+          <button type="button" class="taxonomy-icon-preview" id="btn-tax-draft-icon" aria-label="預覽或自訂圖示" title="依名稱自動配對圖示（點擊可手動更換）"></button>
           <input class="ios-picker-add-input" id="f-tax-input" placeholder="" />
           <button type="button" class="ios-picker-add-btn" id="btn-tax-add">新增</button>
         </div>
+        <div class="taxonomy-icon-picker" id="f-tax-draft-picker" hidden></div>
+        <div class="caption" style="margin-top:-10px;padding-left:2px;">輸入名稱會自動配對圖示，點擊任一圖示也可手動更換。</div>
         <div class="taxonomy-list" id="f-tax-list"></div>
       `,
       onMount(el) {
         const input = el.querySelector('#f-tax-input');
         const listEl = el.querySelector('#f-tax-list');
+        const draftIconBtn = el.querySelector('#btn-tax-draft-icon');
+        const draftPickerEl = el.querySelector('#f-tax-draft-picker');
+
+        const getEffectiveDraftIcon = () => {
+          const isCat = tab === 'category';
+          const arr = isCat ? state.packingCategories : state.packingLocations;
+          return manualDraftIcon || inferPackingIcon(input.value.trim(), isCat, arr);
+        };
+
+        const renderDraftIcon = () => {
+          const curIcon = getEffectiveDraftIcon();
+          draftIconBtn.innerHTML = iconHtml(curIcon);
+          draftIconBtn.classList.toggle('active', draftPickerOpen);
+          draftPickerEl.hidden = !draftPickerOpen;
+          if (draftPickerOpen) {
+            draftPickerEl.innerHTML = PACKING_ICON_CHOICES.map((ic) => `
+              <button type="button" class="taxonomy-icon-choice ${ic === curIcon ? 'active' : ''}" data-draft-pick-icon="${ic}" aria-label="選擇圖示 ${ic}">
+                ${iconHtml(ic)}
+              </button>
+            `).join('');
+            draftPickerEl.querySelectorAll('[data-draft-pick-icon]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                manualDraftIcon = btn.dataset.draftPickIcon;
+                draftPickerOpen = false;
+                renderDraftIcon();
+              });
+            });
+          }
+        };
 
         const draw = () => {
           const isCat = tab === 'category';
@@ -9095,9 +9256,13 @@ Strict style rules:
           el.querySelectorAll('[data-tax-tab]').forEach((b) => {
             b.classList.toggle('active', b.dataset.taxTab === tab);
           });
+          renderDraftIcon();
+
           listEl.innerHTML = arr.map((opt, idx) => `
             <div class="taxonomy-row">
-              ${iconHtml(opt.icon)}
+              <button type="button" class="taxonomy-icon-btn ${editingIconIdx === idx ? 'active' : ''}" data-tax-icon-toggle="${idx}" aria-label="更換 ${escapeHtml(opt.name)} 圖示" title="點擊更換圖示">
+                ${iconHtml(opt.icon)}
+              </button>
               <span class="taxonomy-name">${escapeHtml(opt.name)}</span>
               <div class="taxonomy-actions">
                 <button type="button" class="taxonomy-move-btn" data-tax-move="${idx}" data-tax-dir="-1" aria-label="上移 ${escapeHtml(opt.name)}" ${idx === 0 ? 'disabled' : ''}>${iconHtml('chevronUp')}</button>
@@ -9105,7 +9270,39 @@ Strict style rules:
                 ${arr.length > 1 ? `<button type="button" class="ios-picker-del" data-tax-del="${escapeHtml(opt.name)}" aria-label="刪除 ${escapeHtml(opt.name)}">${iconHtml('trash')}</button>` : ''}
               </div>
             </div>
+            ${editingIconIdx === idx ? `
+              <div class="taxonomy-icon-picker">
+                ${PACKING_ICON_CHOICES.map((ic) => `
+                  <button type="button" class="taxonomy-icon-choice ${ic === opt.icon ? 'active' : ''}" data-tax-set-icon="${idx}:${ic}" aria-label="選擇圖示 ${ic}">
+                    ${iconHtml(ic)}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
           `).join('');
+
+          listEl.querySelectorAll('[data-tax-icon-toggle]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const idx = Number(btn.dataset.taxIconToggle);
+              editingIconIdx = editingIconIdx === idx ? null : idx;
+              draftPickerOpen = false;
+              draw();
+            });
+          });
+
+          listEl.querySelectorAll('[data-tax-set-icon]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const [idxStr, iconKey] = btn.dataset.taxSetIcon.split(':');
+              const idx = Number(idxStr);
+              const targetArr = isCat ? state.packingCategories : state.packingLocations;
+              if (!targetArr[idx]) return;
+              targetArr[idx].icon = iconKey;
+              editingIconIdx = null;
+              saveState();
+              draw();
+              render();
+            });
+          });
 
           listEl.querySelectorAll('[data-tax-move]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -9116,6 +9313,7 @@ Strict style rules:
               if (toIdx < 0 || toIdx >= targetArr.length) return;
               const [moved] = targetArr.splice(fromIdx, 1);
               targetArr.splice(toIdx, 0, moved);
+              editingIconIdx = null;
               saveState();
               draw();
               render();
@@ -9131,6 +9329,7 @@ Strict style rules:
               }
               if (isCat) state.packingCategories = state.packingCategories.filter((c) => c.name !== target);
               else state.packingLocations = state.packingLocations.filter((l) => l.name !== target);
+              editingIconIdx = null;
               saveState();
               showToast(`已刪除「${target}」`);
               draw();
@@ -9148,7 +9347,11 @@ Strict style rules:
             showToast('此名稱已存在');
             return;
           }
-          arr.push({ name, icon: isCat ? 'tag' : 'bag' });
+          const icon = manualDraftIcon || inferPackingIcon(name, isCat, arr);
+          arr.push({ name, icon });
+          manualDraftIcon = null;
+          draftPickerOpen = false;
+          editingIconIdx = null;
           saveState();
           input.value = '';
           showToast(`已新增「${name}」`);
@@ -9156,9 +9359,23 @@ Strict style rules:
           render();
         };
 
+        draftIconBtn.addEventListener('click', () => {
+          draftPickerOpen = !draftPickerOpen;
+          editingIconIdx = null;
+          draw();
+        });
+
+        input.addEventListener('input', () => {
+          manualDraftIcon = null;
+          renderDraftIcon();
+        });
+
         el.querySelectorAll('[data-tax-tab]').forEach((btn) => {
           btn.addEventListener('click', () => {
             tab = btn.dataset.taxTab;
+            manualDraftIcon = null;
+            draftPickerOpen = false;
+            editingIconIdx = null;
             draw();
           });
         });

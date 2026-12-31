@@ -2632,6 +2632,84 @@ button:disabled {
   color: var(--day-1);
 }
 
+.taxonomy-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--day-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.taxonomy-icon-btn.active {
+  border-color: var(--text);
+  background: var(--bg);
+}
+
+.taxonomy-icon-btn .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.taxonomy-icon-preview {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--day-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.taxonomy-icon-preview.active {
+  border-color: var(--text);
+  background: var(--surface-2);
+}
+
+.taxonomy-icon-preview .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.taxonomy-icon-picker {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.taxonomy-icon-choice {
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.taxonomy-icon-choice .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.taxonomy-icon-choice.active {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  border-color: var(--btn-bg);
+}
+
 .taxonomy-name {
   flex: 1;
   min-width: 0;
